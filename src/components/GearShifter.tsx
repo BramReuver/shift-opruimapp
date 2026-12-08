@@ -55,7 +55,7 @@ export function GearShifter({ gear, done = [], size = 160, label, dark = false }
     );
   }, [gear]);
 
-  const gate = dark ? 'var(--paper)' : 'var(--ink)';
+  const gate = dark ? '#ffffff' : 'var(--ink)';
   return (
     <figure className="shifter" style={{ width: size }} aria-label={label ?? (gear ? `Versnelling ${gear} van 4` : 'Neutraal')} role="img">
       <svg viewBox="-6 -4 132 128" width={size} height={size} aria-hidden="true">
@@ -84,8 +84,8 @@ export function GearShifter({ gear, done = [], size = 160, label, dark = false }
           );
         })}
         <g ref={knob} className="shifter__knob">
-          <circle r="13" fill="var(--yellow)" stroke={dark ? 'var(--yellow)' : 'var(--ink)'} strokeWidth="2.5" />
-          <circle r="4" fill="var(--ink)" />
+          <circle r="13" fill="var(--brand)" stroke={dark ? '#ffffff' : 'var(--brand-strong)'} strokeWidth="2.5" />
+          <circle r="4" fill="#ffffff" />
         </g>
       </svg>
     </figure>

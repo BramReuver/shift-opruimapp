@@ -2,6 +2,7 @@ const nf1 = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 });
 
 export function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 MB';
   const kb = bytes / 1024;
   if (kb < 1000) return `${nf0.format(Math.max(1, kb))} kB`;
   const mb = kb / 1024;

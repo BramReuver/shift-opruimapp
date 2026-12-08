@@ -17,6 +17,7 @@ describe('relativeAgo', () => {
 describe('formatBytes', () => {
   it('uses Dutch decimals', () => {
     expect(formatBytes(1.8 * 1024 * 1024)).toBe('1,8 MB');
+    expect(formatBytes(0)).toBe('0 MB');
     expect(formatBytes(212 * 1024 * 1024)).toBe('212 MB');
     expect(formatBytes(1.42 * 1024 ** 3)).toBe('1,4 GB');
   });
