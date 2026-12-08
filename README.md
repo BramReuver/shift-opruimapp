@@ -1,10 +1,14 @@
-# Even terugschakelen — SHIFT × Saxion opruimomgeving
+# Saxion Opruimen — studentenprototype SHIFT
 
-Een interactieve webapplicatie (PWA) waarmee Saxion-studenten aan het einde van een blok in twee minuten hun OneDrive opruimen. Gebouwd voor campagne **SHIFT — Making People Move**, minor Communicatie.
+Een webapp (PWA) waarmee Saxion-studenten in ongeveer 3 minuten door hun oude OneDrive-bestanden swipen: een **"Tinder voor bestanden"**. Gebouwd voor campagne **SHIFT — Making People Move**, minor Communicatie. *Studentenprototype SHIFT, geen officiële Saxion-app.*
 
-Studenten komen via de **melding in Brightspace** (fase 1) op de **campagnepagina** (2), zien hun **inzicht** (3), ruimen op in **vier versnellingen** (4–5), **bevestigen** (6) en **plannen hun volgende moment** (7). Daarnaast is er een **aparte onderzoeksomgeving** voor het testen van de prototypes A1, A2, A3, SHIFT Versnellen en de vier meldingen uit prototype B.
+De studentkant is vijf schermen plus een bedankje: **Start → Swipen → Samenvatting → OneDrive-checklist → Plannen → Klaar**. Links swipen = Weg, rechts = Bewaar, omhoog = Later; knoppen en pijltjestoetsen doen hetzelfde. Daarnaast is er een **aparte onderzoeksomgeving** voor de varianten A1, A2, A3, SHIFT Versnellen en de vier meldingen van prototype B.
 
-> **Demo-modus.** Alle bestanden zijn fictieve voorbeeldgegevens. Er wordt niets van een echt account opgehaald of verwijderd. Zie `docs/INTEGRATIE.md` voor de stappen naar een echte koppeling.
+| Start | Swipen | Samenvatting | OneDrive | Plannen |
+|---|---|---|---|---|
+| ![Start](docs/screenshots/mobiel-01-start.png) | ![Swipen](docs/screenshots/mobiel-02-swipen.png) | ![Samenvatting](docs/screenshots/mobiel-04-samenvatting.png) | ![OneDrive](docs/screenshots/mobiel-05-onedrive.png) | ![Plannen](docs/screenshots/mobiel-06-plannen.png) |
+
+> **Voorbeeldgegevens.** Alle bestanden en getallen zijn fictief. De app leest geen echt account uit en verwijdert niets: de student verwijdert zelf in OneDrive. Zie `docs/INTEGRATIE.md` voor wat een echte koppeling vraagt.
 
 ## Snel starten
 
@@ -22,10 +26,11 @@ Open http://localhost:5173. Handige startpunten:
 
 | Route | Wat |
 |---|---|
-| `#/` | Fase 1: de melding in Brightspace, Teams of als push op de telefoon (presentatiestart) |
+| `#/` | Startscherm (ook de ingang voor alle kanalen: `#/?bron=intranet`, `?bron=brightspace` …) |
+| `#/swipen` → `#/samenvatting` → `#/opruimen` → `#/plannen` → `#/klaar` | De rest van de flow |
+| `#/melding` | De melding in Brightspace, Teams of als push op de telefoon (presentatiestart) |
 | `#/kanalen` | Alle campagnekanalen, inclusief het narrowcasting-eindbeeld met QR-code |
-| `#/campagne?bron=intranet` | Fase 2: de intranet-campagnepagina (de ingang voor alle kanalen) |
-| `#/inzicht` → `#/schakelen` → `#/overzicht` → `#/resultaat` | Fase 3–7 |
+| `#/campagne` | Oude link, opent nu ook het startscherm |
 | `#/onderzoek` | Onderzoeksomgeving (toegangscode standaard `shift2026`) |
 | `#/onderzoek/dashboard` | Onderzoeksdashboard |
 
@@ -53,7 +58,7 @@ Instellingen staan in `.env` (zie `.env.example`): de toegangscode van de onderz
 npm test
 ```
 
-Unittests voor de classificatie in versnellingen, het Latijns vierkant, de toewijzing en de gewogen score.
+Unittests voor de swipe-logica (drempels, richting, ongedaan maken, tellingen), de classificatie in versnellingen, opmaak, planmomenten, WCAG-contrast van de kleurtokens, het Latijns vierkant, de toewijzing en de gewogen score.
 
 ```bash
 npm run build && npx vite preview --port 4173
@@ -63,19 +68,24 @@ npm run build && npx vite preview --port 4173
 npm run e2e
 ```
 
-De end-to-endtest doorloopt met Playwright de hele gebruikersreis en een volledige onderzoekssessie, op desktop (1440×900) en op mobiel (iPhone 13). Screenshots komen in `test-results/`; een selectie staat in `docs/screenshots/`.
+De end-to-endtest doorloopt met Playwright, op desktop (1280×860) en mobiel (iPhone 13): de hele studentflow (slepen in drie richtingen, terugveren, knoppen, toetsen, ongedaan maken, Later-stapel, checklist, .ics-download, herladen), de flow met alleen toetsenbord en `prefers-reduced-motion`, en een volledige onderzoekssessie voor elk van de vier varianten met dashboard en CSV. Screenshots komen in `test-results/`. De screenshots in `docs/screenshots/` zijn gemaakt met:
+
+```bash
+SHOTS=docs/screenshots SCALE=2 npm run e2e
+```
 
 ## Projectstructuur
 
 ```
 src/
-  config/        campagneteksten, links, versnellingen, merk  ← hier pas je teksten aan
-  data/          voorbeeldbestanden (fictief, relatief aan vandaag)
-  domain/        typen, classificatie in versnellingen, opmaak
+  config/        campagneteksten, planmomenten, links, merk (brand.ts)  ← hier pas je teksten aan
+  data/          15 voorbeeldbestanden (fictief, relatief aan vandaag)
+  domain/        swipe-logica (deck.ts), classificatie, opmaak
   services/      opslag, bestandsbron (demo/Graph), kalender (.ics), CSV
   state/         studentstaat (localStorage, blijft bewaard na herladen)
-  components/    versnellingspook, swipe-stapel, voorstel-lijst, dialoog, timer …
-  pages/student/ fase 1–7
+  components/    kaartstapel (SwipeDeck), bestandskaart, iconen, schil, dialoog …
+  pages/student/ start, swipen, samenvatting, OneDrive, plannen, klaar, melding, kanalen
+  styles/        tokens.css (alle kleuren en maten), base, app, research
   pages/research/ toegang, sessies, deelnemerssessie, dashboard
   research/      onderzoeksmodel, toewijzing, metrieken, simulatie
 public/          manifest, service worker, iconen
