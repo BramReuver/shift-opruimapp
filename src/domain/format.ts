@@ -35,3 +35,16 @@ const TYPE_LABEL: Record<string, string> = {
 export const typeLabel = (ext: string) => TYPE_LABEL[ext] ?? ext.toUpperCase();
 
 export const plural = (n: number, one: string, many: string) => `${formatInt(n)} ${n === 1 ? one : many}`;
+
+/** "14 maanden geleden", "3 weken geleden", "ruim 2 jaar geleden". */
+export function relativeAgo(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'Onbekend';
+  const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+  if (days < 1) return 'Vandaag';
+  if (days < 14) return `${days} ${days === 1 ? 'dag' : 'dagen'} geleden`;
+  if (days < 60) return `${Math.round(days / 7)} weken geleden`;
+  const months = Math.round(days / 30.44);
+  if (months < 24) return `${months} maanden geleden`;
+  const years = Math.floor(months / 12);
+  return months % 12 >= 2 ? `ruim ${years} jaar geleden` : `${years} jaar geleden`;
+}

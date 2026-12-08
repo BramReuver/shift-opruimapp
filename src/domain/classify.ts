@@ -14,9 +14,15 @@ const VERSION_RE = /(?:[ _-]+(?:v\d+|versie ?\d+|oud|old|kopie|copy|concept)(?:[
 
 /** Basisnaam zonder versie-aanduiding: "Onderzoeksplan_v2" → "onderzoeksplan". */
 export function baseName(name: string): string {
-  const noExt = name.replace(/\.[^.]+$/, '');
+  const noExt = name.replace(/\.[^.]+$/, '').replace(/^(kopie van |copy of )+/i, '');
   return noExt.replace(VERSION_RE, '').trim().toLowerCase();
 }
+
+/** Naam bevat een kopie- of versie-aanduiding ("- kopie", "(1)", "Kopie van …"). */
+export const hasCopyMarker = (name: string) => {
+  const noExt = name.replace(/\.[^.]+$/, '');
+  return /^(kopie van |copy of )/i.test(noExt) || /([ _-]+(kopie|copy)|\s\(\d+\))$/i.test(noExt);
+};
 
 const isFinalName = (name: string) => /(definitief|final|[ _-]def)\b/i.test(name.replace(/\.[^.]+$/, ''));
 const INSTALLER = new Set(['exe', 'msi', 'dmg', 'pkg']);
@@ -40,9 +46,12 @@ export function classify(files: CandidateFile[], now = Date.now()): ClassifiedFi
   }
 
   /** Kies per groep de versie die blijft: "definitief" wint, anders de meest recente. */
-  const keeperOf = (group: CandidateFile[]) =>
-    group.find((g) => isFinalName(g.name)) ??
-    [...group].sort((a, b) => (daysSince(a.lastUsed, now) ?? 1e9) - (daysSince(b.lastUsed, now) ?? 1e9))[0];
+  const byRecent = (group: CandidateFile[]) =>
+    [...group].sort((a, b) => (daysSince(a.lastUsed, now) ?? 1e9) - (daysSince(b.lastUsed, now) ?? 1e9));
+  const keeperOf = (group: CandidateFile[]) => {
+    const finals = group.filter((g) => isFinalName(g.name));
+    return byRecent(finals.length ? finals : group)[0];
+  };
 
   const out: ClassifiedFile[] = [];
   for (const f of files) {
@@ -77,6 +86,10 @@ export function classify(files: CandidateFile[], now = Date.now()): ClassifiedFi
       gear = 1;
       suggestion = 'opruimen';
       reason = INSTALLER.has(f.ext) ? `Installatiebestand · ${ago(age)}` : ago(age);
+    } else if (hasCopyMarker(f.name)) {
+      gear = 2;
+      suggestion = 'opruimen';
+      reason = `Lijkt een kopie · ${ago(age)}`;
     } else {
       gear = 4;
       suggestion = 'nadenken';
