@@ -1,37 +1,74 @@
 # Ontwerpkeuzes
 
 ## Uitgangspunt
-De app is de **vervolgroute achter prototype B (de melding)**. De melding zet een vast moment neer: het einde van een blok. De app zorgt dat de stap van "goed idee" naar "gedaan" zo klein mogelijk is. Prototype A en SHIFT Versnellen zijn samengevoegd: de vier versnellingen vormen de structuur, en binnen elke versnelling kies je tussen *ons voorstel* (A3) en *één voor één* (swipen).
+De studentkant is een **"Tinder voor bestanden"**: één bestand per kaart, swipen om te kiezen. De app is de vervolgroute achter prototype B (de melding). De melding zet een vast moment neer (het einde van een blok); de app maakt de stap van "goed idee" naar "gedaan" zo klein mogelijk.
 
-## Gedragsprincipes, verwerkt in het ontwerp
-| Principe | Waar in de app |
+Alle bestanden en getallen in de app zijn **voorbeeldgegevens** (zie het label rechtsboven in elk scherm). Er worden geen echte bestanden gelezen of verwijderd.
+
+## De flow: vijf schermen plus een bedankje
+| # | Scherm | Route | Wat de student doet |
+|---|---|---|---|
+| 1 | Start | `#/` | Eén zin, "Duurt ongeveer 3 minuten", één knop **Start**. Geen inzichtscherm of keuzes vooraf. |
+| 2 | Swipen | `#/swipen` | 15 kaarten. Links = **Weg**, rechts = **Bewaar**, omhoog = **Later**. |
+| 3 | Samenvatting | `#/samenvatting` | Weg/bewaard/later, het aantal MB en één volgende stap: **Verwijder nu in OneDrive**. De Later-stapel kan direct opnieuw. |
+| 4 | OneDrive-checklist | `#/opruimen` | Namen kopiëren, OneDrive openen, afvinken: "Echt opgeruimd: X van Y". |
+| 5 | Plannen | `#/plannen` | Kies einde volgend blok, vrijdag 16:00, zondagavond of geen vast moment; optioneel in de agenda. |
+| – | Bedankt | `#/klaar` | Kort overzicht. |
+
+Waarom zo: de vorige versie had een inzichtscherm, vier versnellingen met tussenschermen, een overzicht en een resultaatscherm. Elk extra scherm is een moment om af te haken (Fogg: vermogen omlaag). De drempel is nu één tik.
+
+## De kaartstapel
+- **Elke kaart toont alleen**: naam, type-icoon, map, laatst geopend ("14 maanden geleden"), grootte, gedeeld met. Meer informatie maakt de keuze trager, niet beter.
+- **Drie invoermanieren die hetzelfde doen**: slepen (aanwijzer of vinger), drie knoppen en de pijltjestoetsen. Slepen is nooit nodig.
+- **Tijdens het slepen** kleurt de kaart naar de richting, verschijnt een stempel (WEG, BEWAAR, LATER) en draait de kaart licht mee (max. 14°). Onder een drempel (100 px horizontaal, 90 px omhoog) veert de kaart terug; er is een dode zone zodat een schuine beweging niet per ongeluk "Later" wordt. De logica staat los van React in `src/domain/deck.ts` en is getest.
+- **Haptiek** (`navigator.vibrate`) een korte tik als een richting "vastklikt" en bij de keuze. Waar de browser het niet ondersteunt (o.a. iOS Safari) gebeurt er niets.
+- **Ongedaan maken** als knop en met Z of Backspace.
+- **Eerlijke teller** bovenaan: "7 van 15" en het aantal MB dat op Weg staat. Het MB-getal is de optelsom van de voorbeeldbestanden, niet afgerond naar boven. Een energie-equivalent staat er alleen als placeholder **[x] kWh (bron volgt)**, zolang er geen onderbouwde bron is.
+- **Swipen is niet verwijderen.** Weg betekent "op je opruimlijst". Verwijderen doet de student zelf in OneDrive; de app vinkt alleen af wat de student zegt te hebben gedaan ("Echt opgeruimd"). De 93 dagen in de OneDrive-prullenbak worden genoemd om het risico laag te laten voelen.
+
+## Gedragsprincipes
+| Principe | Waar |
 |---|---|
-| **Fogg: prompt × motivatie × vermogen** | Prompt = melding na het blok. Het vermogen wordt vergroot met "2 minuten", één bestand tegelijk, een voorstel in één klik en een optionele klok. |
-| **Nudging (standaardopties)** | In versnelling 1–3 staat een voorstel klaar, maar pas na bevestiging gebeurt er iets. Versnelling 4 heeft bewust *geen* standaardkeuze. |
-| **Awareness** | Inzichtscherm met concrete cijfers: hoeveel bestanden je een jaar niet geopend hebt, oude downloads en dubbele bestanden. Het grote getal is het potentieel, niet een schuldgevoel. |
-| **Positieve framing** | "Vrijmaken", "Sneller vinden", "Frisse start". Geen CO₂- of energiecijfers, want die zijn niet onderbouwd. Het servermotief staat er alleen kwalitatief in ("Elk bestand staat ergens op een server"). |
-| **Persoonlijke feedback** | Per versnelling een korte, telkens andere bevestiging. Het resultaat toont de eigen cijfers en de tijd die het kostte. |
-| **Implementation intentions** | Het resultaatscherm vormt letterlijk een wanneer-dan-zin ("Als het volgende blok klaar is, dan ruim ik 2 minuten op.") en zet die in de agenda (.ics, Outlook, Google). |
-| **Autonomie / reactantie voorkomen** | Drie keuzes in plaats van twee (*later* is een volwaardige optie). Elke versnelling is over te slaan, elke keuze terug te draaien, met vrije navigatie tussen versnellingen. "Niet nu" wordt gerespecteerd: hooguit één herinnering. |
-| **Risico verlagen** | Uitleg over de OneDrive-prullenbak (93 dagen herstelbaar), "Toch bewaren" op de eindlijst en een bevestigingsdialoog vóór elke actie. Bij gedeelde bestanden staat zichtbaar met wie ze gedeeld zijn. |
-| **Kleine stappen** | Vier versnellingen van makkelijk naar moeilijk. De voortgangspook laat zien dat je "opschakelt". |
+| **Fogg: prompt × motivatie × vermogen** | Prompt = melding na het blok. Vermogen: één knop, 3 minuten, één bestand per keer. |
+| **Kleine stappen / voortgang** | Teller en voortgangsbalk; de Later-stapel maakt twijfel goedkoop. |
+| **Autonomie, geen reactantie** | Drie gelijkwaardige keuzes, alles terug te draaien, "Verder, de rest doe ik later" en "Geen vast moment" zijn gewone opties. Geen schuldtaal. |
+| **Positieve framing** | "Vrijmaken", "Mooi! Dit is je opruimlijst." Geen CO₂- of energiecijfers zonder bron. |
+| **Implementation intentions** | Het planscherm vormt een als-dan-zin ("Als het vrijdag 16:00 is, dan ruim ik 3 minuten op.") en kan die in de agenda zetten (.ics of Outlook). |
 
-## Visuele identiteit
-- **Geel, zwart en off-white**, met Arial. Geel wordt alleen als vlak achter zwarte tekst gebruikt, nooit als tekstkleur op licht, voor voldoende contrast.
-- Een **redactionele, Zwitserse opbouw**: haarlijnen in plaats van kaarten, hoekige knoppen, grote cijfers met tabulaire getallen en kleine kapitalen als labels. Geen kleurverlopen, geen emoji, geen afgeronde blokken.
-- **De versnellingspook** is een SVG-H-patroon waarin de knop echt via neutraal schakelt. Hij komt terug in het tabblad-icoon, de melding, de campagnepagina, het voortgangspaneel en het resultaatscherm.
-- Het **gearceerde geel-zwart patroon** betekent altijd "simulatie of voorbeeld". Zo kan niemand demo-uitkomsten verwarren met echte.
-- Subtiele beweging: opkomende elementen, oplopende getallen, de schakelbeweging en de veegfysica. Alles valt weg bij `prefers-reduced-motion`.
+## Huisstijl: afgeleid van saxion.edu
+Bronnen (geraadpleegd december 2026): de publieke marketingkit op saxion.edu en het openbare stylesheet van saxion.edu.
 
-## Bewuste afwijkingen van eerdere prototypes
-- **Versnelling 4 zonder voorstel.** Bij twijfelbestanden zou een voorstel het vertrouwen ondermijnen ("de app wilde mijn cijferlijst weg").
-- **Eerst bevestigen, dan pas opruimen.** Het overzicht (fase 6) is een aparte stap, zodat swipen nooit voelt als verwijderen.
-- **Eerlijke uitsplitsing** in het resultaat: gesimuleerd, zelf gerapporteerd en technisch bevestigd staan los van elkaar.
-- In het onderzoek komt de **taak vóór de meldingen**, zodat het beoordelen van de meldingen de taak niet beïnvloedt. De volgorde van de meldingen volgt een gebalanceerd Latijns vierkant (Williams-design).
+- **Saxion-groen `#009c82`** is de hoofdkleur (uit de marketingkit, RGB 0 156 130). Op wit haalt het 3,5:1, genoeg voor grote tekst en vlakken maar niet voor gewone tekst. Daarom gebruiken knoppen en links het donkerdere **`#006958`**, dat ook in het saxion.edu-stylesheet staat (wit erop: 6,6:1).
+- **Neutrale kleuren** komen uit hetzelfde stylesheet: `#1f2b2c` (tekst), `#485455`, `#d2d8d8`, `#e2e7e7`, `#f0f4f4` (achtergrond).
+- **Keuzekleuren**, ook uit dat stylesheet: magenta `#ce154f` voor **Weg**, donkergroen `#006958` voor **Bewaar**, blauw `#007899` (tekst op lichte vlakken `#005066`) voor **Later**. Drie duidelijk verschillende tinten, en elke keuze heeft ook een icoon en een woord, zodat kleur nooit de enige drager is.
+- **Focusring** in Saxion's eigen focuskleur `#c96500`.
+- **Bewuste afwijking**: op saxion.edu is de primaire knop magenta. Hier is groen primair (de opdracht), en magenta is gereserveerd voor Weg, zodat "Start" niet als een waarschuwing oogt.
+- **Lettertype**: saxion.edu gebruikt *Avenir Next* (en op enkele plekken *Neue Frutiger*). Dat zijn licentielettertypen die we niet mogen meeleveren. We gebruiken **Nunito Sans** (open licentie, zelf gehost via `@fontsource-variable/nunito-sans`, geen externe fontserver) als zichtbaar alternatief met een vergelijkbare geometrische, ronde vorm. Avenir Next staat als tweede in de stack, voor apparaten die het al hebben.
+- **Vormen**: 3 px hoekradius voor velden en kleine knoppen (zoals saxion.edu), ronde knoppen voor de drie keuzes en de grote actieknoppen, 12 px voor kaarten.
+- **Geen logo.** Volgens de marketingkit is het logo alleen voor pers beschikbaar en is ander gebruik zonder schriftelijke toestemming niet toegestaan. Overal staat "Saxion" als gewone tekst; er is geen nabootsing van het beeldmerk. Het app-icoon is een groen vlak met een witte kaart.
+- **Naamgeving**: "Saxion" of "Saxion University of Applied Sciences".
+- **Disclaimer** onderaan elk scherm: *Studentenprototype SHIFT, geen officiële Saxion-app.*
+- Alle stijlwaarden staan in `src/styles/tokens.css` en `src/config/brand.ts`. De contrasten worden in `src/styles/contrast.test.ts` getest tegen WCAG AA.
+
+## Onderzoeksvarianten (prototype A) op de swipe-ervaring
+Alle varianten gebruiken dezelfde 15 voorbeeldbestanden en dezelfde kaartstapel; alleen de opening verschilt.
+
+| Variant | Opening | Extra gelogd |
+|---|---|---|
+| **A1 · Het getal** | Eerst één groot getal (bestanden die je een jaar niet hebt geopend), dan swipen. | – |
+| **A2 · Raad eerst** | Deelnemer schat met een schuifje, ziet het echte getal en het verschil, dan swipen. | schatting, echt getal, kloof |
+| **A3 · Wij stellen voor** | Zes bestanden staan alvast op Weg; de deelnemer kan per bestand corrigeren of "liever zelf kiezen". | aantal gecorrigeerd, zelf gekozen |
+| **SHIFT Versnellen** | Swipen per stapel in 4 versnellingen; bij versnelling 1 en 2 kan "Hele stapel weg" (met bevestiging). | aantal hele stapels |
+
+De vier meldingen van prototype B, de vragen, het dashboard met gemiddelden per variant en de CSV-export zijn gebleven. In het onderzoek komt de taak vóór de meldingen, zodat het beoordelen van de meldingen de taak niet beïnvloedt. De volgorde van de meldingen volgt een gebalanceerd Latijns vierkant (Williams-design).
 
 ## Toegankelijkheid
-Volledige toetsenbordbediening (← ↑ → bij het swipen, Z om terug te draaien), een zichtbare focusring (zwart met geel), native `<dialog>` met focus trap, `aria-live` bij keuzes, radio-inputs voor alle segmentkeuzes, Likert-schalen als fieldset, een skiplink en touch targets van minimaal 44 px.
+- Werkt volledig zonder slepen: knoppen en toetsen (← ↑ →, Z).
+- Zichtbare focusring, logische focusvolgorde (kaart → Weg → Later → Bewaar → Ongedaan maken), skiplink, `aria-live` bij de teller, voortgangsbalk met `aria-valuetext`.
+- `prefers-reduced-motion`: geen draai- en vliegbewegingen, geen herhalende animaties.
+- Touch targets ≥ 44 px; de drie keuzeknoppen zijn 56–72 px.
 
 ## Open punten
-- **Het verslag `prototype ontwikkelen.docx` en de links naar eerdere prototypes waren niet beschikbaar tijdens de bouw.** De teksten van de vier meldingen staan in `src/research/config.ts` en moeten met het verslag worden vergeleken.
-- **De Saxion-marketingkit kon niet worden opgehaald.** Het woordmerk `saxion` is een plaatshouder in `src/components/Brand.tsx`. Kleuren staan als variabelen in `src/styles/tokens.css`.
+- Het verslag `prototype ontwikkelen.docx` was niet beschikbaar. De teksten van de vier meldingen in `src/research/config.ts` moeten nog met het verslag worden vergeleken.
+- Het energie-equivalent blijft `[x] kWh` tot er een onderbouwde bron is.
+- Haptiek, de sleepgevoeligheid en schermlezers (VoiceOver, TalkBack, NVDA) zijn niet op echte apparaten getest; alleen in Chromium met Playwright-emulatie.
