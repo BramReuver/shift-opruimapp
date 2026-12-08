@@ -10,7 +10,7 @@ export function Channels() {
   const [full, setFull] = useState(false);
 
   const rows = [
-    { n: '01', t: 'Brightspace-melding', who: 'Pèpe', d: 'Verschijnt na de laatste deadline van het blok. Eén klik naar de campagnepagina.', href: '#/melding', cta: 'Bekijk de melding' },
+    { n: '01', t: 'Brightspace-melding', who: 'Pèpe', d: 'Verschijnt na de laatste deadline van het blok. Eén klik naar de swipe-app.', href: '#/melding', cta: 'Bekijk de melding' },
     { n: '02', t: 'Intranet-campagnepagina', who: 'Campagnepagina', d: 'Een kort bericht met één knop: die opent direct de swipe-app.', href: '#/?bron=intranet', cta: 'Open de app' },
     { n: '03', t: 'Narrowcasting-video', who: 'Robbie', d: 'Schermen in de gebouwen. De video eindigt met dit eindbeeld en een QR-code.', href: null, cta: 'Toon eindbeeld' },
     { n: '04', t: 'Teams en telefoon', who: 'Team SHIFT', d: 'Dezelfde melding als activiteit in Teams of als pushbericht.', href: '#/melding', cta: 'Bekijk in de demo' },
