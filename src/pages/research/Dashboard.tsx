@@ -102,7 +102,12 @@ export function Dashboard({ route }: { route: Route }) {
                 </tbody>
               </table>
             </div>
-            <p className="small muted">Aantallen zijn gemiddelden per deelnemer (25 voorbeeldbestanden). Schalen 1–{LIKERT}. Lage n? Lees als indicatie, niet als bewijs.</p>
+            <p className="small">
+              A2 gemiddelde kloof (|echt − schatting|): <strong>{f1(variantStats(started, 'A2').kloof)}</strong> bestanden ·
+              A3 gemiddeld weggehaalde vinkjes: <strong>{f1(variantStats(started, 'A3').a3Changed)}</strong> van 6 ·
+              A3 koos zelf: <strong>{variantStats(started, 'A3').a3Self}</strong>
+            </p>
+            <p className="small muted">Aantallen zijn gemiddelden per deelnemer (15 voorbeeldbestanden). Schalen 1–{LIKERT}. Lage n? Lees als indicatie, niet als bewijs.</p>
           </section>
 
           <section className="dsec" aria-labelledby="not-h">

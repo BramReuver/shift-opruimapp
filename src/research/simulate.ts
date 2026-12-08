@@ -25,9 +25,10 @@ export function simulateSessions(n = 40, seed = 7): Session[] {
     const drop = r() < 0.12;
     const start = created + 60_000;
     const ttfa = 2000 + r() * (variant === 'A3' ? 6000 : 12000);
-    const opr = Math.round(6 + r() * 10);
+    const opr = Math.round(4 + r() * 6);
     const bew = Math.round(3 + r() * 6);
-    const lat = Math.max(0, 25 - opr - bew - Math.round(r() * 4));
+    const opr2 = Math.min(opr, 9);
+    const lat = Math.max(0, 15 - opr2 - Math.min(bew, 5));
     out.push({
       id: `sim-${i}`,
       participant: `S${String(i + 1).padStart(3, '0')}`,
@@ -43,8 +44,11 @@ export function simulateSessions(n = 40, seed = 7): Session[] {
       taskStartedAt: drop ? undefined : start,
       firstActionAt: drop ? undefined : start + ttfa,
       taskEndedAt: drop ? undefined : start + 60_000 + r() * 90_000,
-      guess: variant === 'A2' && !drop ? Math.round(10 + r() * 40) : undefined,
-      counts: drop ? undefined : { opruimen: opr, bewaren: bew, later: lat, verwijderd: Math.round(opr * (0.7 + r() * 0.3)), bekeken: opr + bew + lat, totaal: 25 },
+      guess: variant === 'A2' && !drop ? Math.round(200 + r() * 900) : undefined,
+      actual: variant === 'A2' && !drop ? 1270 : undefined,
+      a3: variant === 'A3' && !drop ? { suggested: 6, changed: Math.floor(r() * 3), choseSelf: r() < 0.15 } : undefined,
+      stacksAll: variant === 'VERS' && !drop ? Math.floor(r() * 3) : undefined,
+      counts: drop ? undefined : { opruimen: opr2, bewaren: Math.min(bew, 5), later: lat, verwijderd: Math.round(opr2 * (0.7 + r() * 0.3)), bekeken: opr2 + Math.min(bew, 5) + lat, totaal: 15 },
       ratings: drop
         ? []
         : noticeOrderFor(i).map((id, pos) => ({
