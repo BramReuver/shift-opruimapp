@@ -1,0 +1,30 @@
+/* Huisstijl-tokens. Geel/zwart/off-white + Arial. Pas hier aan na controle met de Saxion-huisstijlgids. */
+:root {
+  --yellow: #ffd100;
+  --yellow-soft: #fff3b0;
+  --ink: #111111;
+  --ink-2: #3b3b3b; /* secundaire tekst: 10.9:1 op paper */
+  --ink-3: #5c5c5c; /* tertiaire tekst: 6.4:1 op paper */
+  --paper: #f6f4ee;
+  --paper-2: #ece9e0;
+  --white: #ffffff;
+  --line: #111111;
+  --hair: #cfcbc0;
+  --ok: #1d6b3a; /* bewaren */
+  --warn: #8a5a00;
+  --danger: #a3261c;
+
+  --font: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-s: 0.875rem;
+  --fs-m: 1rem;
+  --fs-l: 1.25rem;
+  --fs-xl: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
+  --fs-xxl: clamp(2.2rem, 1.4rem + 3.4vw, 3.75rem);
+  --fs-num: clamp(3rem, 2rem + 5vw, 6rem);
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --maxw: 1180px;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-shift: cubic-bezier(0.65, 0, 0.25, 1.15);
+}
