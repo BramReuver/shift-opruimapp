@@ -29,6 +29,10 @@ Open http://localhost:5173. Handige startpunten:
 | `#/onderzoek` | Onderzoeksomgeving (toegangscode standaard `shift2026`) |
 | `#/onderzoek/dashboard` | Onderzoeksdashboard |
 
+## Online bekijken (GitHub Pages)
+
+Bij elke push naar `main` bouwt `.github/workflows/pages.yml` de app en publiceert hem op GitHub Pages. Eenmalig instellen: **Settings → Pages → Source: GitHub Actions**. De app staat daarna op `https://<gebruiker>.github.io/<repository>/`.
+
 ## Bouwen en publiceren
 
 ```bash
