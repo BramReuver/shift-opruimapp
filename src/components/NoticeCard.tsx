@@ -6,7 +6,7 @@ export function NoticeCard({ title, body, compact = false }: { title: string; bo
     <div className={`notice notice--static is-in${compact ? ' notice--compact' : ''}`}>
       <div className="notice__band">
         <ShiftGlyph size={16} />
-        <span>SHIFT · Saxion</span>
+        <span>Saxion · Opruimen</span>
         <span className="notice__time">nu</span>
       </div>
       <div className="notice__body">

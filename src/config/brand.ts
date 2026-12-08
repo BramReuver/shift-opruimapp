@@ -1,13 +1,18 @@
 /**
- * Merkinstellingen. De officiële Saxion-marketingkit kon tijdens de bouw niet worden
- * opgehaald; vervang de woordmerk-component (components/Brand.tsx) door het officiële
- * SVG-logo en controleer de kleuren hieronder tegen de huisstijlgids.
- * Kleuren staan ook als CSS-variabelen in styles/tokens.css.
+ * Merkinstellingen (Saxion-huisstijl). Kleuren staan als CSS-variabelen in styles/tokens.css;
+ * dit bestand houdt alleen de waarden die ook in TypeScript nodig zijn (manifest, meta, QR).
+ *
+ * Logo: volgens de Saxion-marketingkit mag het logo alleen voor pers worden gebruikt;
+ * ander gebruik vraagt schriftelijke toestemming. Daarom geen logo en geen nabootsing:
+ * 'Saxion' wordt als gewone tekst geschreven.
  */
 export const BRAND = {
   organisation: 'Saxion',
+  organisationFull: 'Saxion University of Applied Sciences',
   product: 'Opruimen',
-  yellow: '#FFD100',
-  ink: '#111111',
-  paper: '#F6F4EE',
+  green: '#009c82',
+  greenStrong: '#006958',
+  ink: '#1f2b2c',
+  bg: '#f0f4f4',
+  disclaimer: 'Studentenprototype SHIFT, geen officiële Saxion-app.',
 };

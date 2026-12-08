@@ -10,7 +10,7 @@ const page = await browser.newPage();
 for (const [size, file, pad] of [[192, 'icon-192.png', 0], [512, 'icon-512.png', 0], [512, 'icon-512-maskable.png', 0.12]]) {
   await page.setViewportSize({ width: size, height: size });
   const inner = Math.round(size * (1 - pad * 2));
-  await page.setContent(`<body style="margin:0;background:#111;display:grid;place-items:center;width:${size}px;height:${size}px">${svg.replace('<svg ', `<svg width="${inner}" height="${inner}" `)}</body>`);
+  await page.setContent(`<body style="margin:0;background:#009c82;display:grid;place-items:center;width:${size}px;height:${size}px">${svg.replace('<svg ', `<svg width="${inner}" height="${inner}" `)}</body>`);
   await page.screenshot({ path: path.join(dir, file) });
 }
 await browser.close();

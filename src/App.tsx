@@ -1,26 +1,31 @@
 import { useEffect } from 'react';
 import { useRoute } from './router';
 import { StudentProvider } from './state/student';
+import { Start } from './pages/student/Start';
+import { Swipe } from './pages/student/Swipe';
+import { Summary } from './pages/student/Summary';
+import { Cleanup } from './pages/student/Cleanup';
+import { Plan } from './pages/student/Plan';
+import { Thanks } from './pages/student/Thanks';
 import { NotificationDemo } from './pages/student/NotificationDemo';
 import { Channels } from './pages/student/Channels';
-import { Campaign } from './pages/student/Campaign';
-import { InsightPage } from './pages/student/InsightPage';
-import { ShiftPage } from './pages/student/ShiftPage';
-import { ReviewPage } from './pages/student/ReviewPage';
-import { ResultPage } from './pages/student/ResultPage';
 import { Gate } from './pages/research/Gate';
 import { ResearchHome } from './pages/research/ResearchHome';
 import { SessionRunner } from './pages/research/SessionRunner';
 import { Dashboard } from './pages/research/Dashboard';
+import { Shell } from './components/Shell';
 
+/** Studentflow: Start → Swipen → Samenvatting → OneDrive → Plannen → Klaar. */
 const TITLES: Record<string, string> = {
-  '/': 'Melding',
+  '/': 'Start',
+  '/campagne': 'Start',
+  '/swipen': 'Swipen',
+  '/samenvatting': 'Samenvatting',
+  '/opruimen': 'Verwijderen in OneDrive',
+  '/plannen': 'Plannen',
+  '/klaar': 'Klaar',
+  '/melding': 'Melding (demo)',
   '/kanalen': 'Campagnekanalen',
-  '/campagne': 'Even terugschakelen',
-  '/inzicht': 'Inzicht',
-  '/schakelen': 'Schakelen',
-  '/overzicht': 'Overzicht',
-  '/resultaat': 'Resultaat',
 };
 
 export function App() {
@@ -28,11 +33,10 @@ export function App() {
   const { path } = route;
 
   useEffect(() => {
-    document.title = `${TITLES[path] ?? 'Onderzoek'} · Saxion · Even terugschakelen`;
+    document.title = `${TITLES[path] ?? 'Onderzoek'} · Saxion Opruimen`;
     window.scrollTo(0, 0);
   }, [path]);
 
-  // Onderzoeksomgeving: eigen opslag, eigen shell, geen gedeelde studentstaat.
   if (path.startsWith('/onderzoek')) {
     return (
       <Gate>
@@ -43,23 +47,22 @@ export function App() {
 
   return (
     <StudentProvider>
-      {path === '/' && <NotificationDemo />}
+      {(path === '/' || path === '/campagne') && <Start route={route} />}
+      {path === '/swipen' && <Swipe />}
+      {path === '/samenvatting' && <Summary />}
+      {path === '/opruimen' && <Cleanup />}
+      {path === '/plannen' && <Plan />}
+      {path === '/klaar' && <Thanks />}
+      {path === '/melding' && <NotificationDemo />}
       {path === '/kanalen' && <Channels />}
-      {path === '/campagne' && <Campaign route={route} />}
-      {path === '/inzicht' && <InsightPage />}
-      {path === '/schakelen' && <ShiftPage />}
-      {path === '/overzicht' && <ReviewPage />}
-      {path === '/resultaat' && <ResultPage />}
-      {!(path in TITLES) && <NotFound />}
+      {!(path in TITLES) && (
+        <Shell>
+          <section className="panel">
+            <h1>Deze pagina bestaat niet.</h1>
+            <a className="btn btn--primary" href="#/">Naar start</a>
+          </section>
+        </Shell>
+      )}
     </StudentProvider>
-  );
-}
-
-function NotFound() {
-  return (
-    <main id="main" className="wrap page">
-      <h1>Deze pagina bestaat niet.</h1>
-      <p><a href="#/campagne">Naar de opruimomgeving</a></p>
-    </main>
   );
 }

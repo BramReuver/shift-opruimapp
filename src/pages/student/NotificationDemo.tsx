@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CAMPAIGN } from '../../config/campaign';
-import { SaxionMark, ShiftGlyph } from '../../components/Brand';
+import { Disclaimer, SaxionText, ShiftGlyph } from '../../components/Brand';
 import { navigate } from '../../router';
 import { useStudent } from '../../state/student';
 
@@ -27,20 +27,17 @@ export function NotificationDemo() {
   const start = () => {
     const channel = surface === 'teams' ? 'teams' : 'brightspace';
     dispatch({ type: 'arrive', channel });
-    navigate(`/campagne?bron=${channel}`);
+    navigate(`/?bron=${channel}`);
   };
-  const later = () => {
-    const until = new Date(Date.now() + CAMPAIGN.notification.snoozeDays * 86_400_000).toISOString();
-    dispatch({ type: 'snooze', until });
-    setPhase('snoozed');
-  };
+  // "Niet nu" wordt gerespecteerd: in deze demo alleen een bevestiging, er wordt niets opgeslagen.
+  const later = () => setPhase('snoozed');
 
   const N = CAMPAIGN.notification;
   const notice = (
     <section className={`notice notice--${surface}${phase === 'shown' ? ' is-in' : ''}`} role="alertdialog" aria-labelledby="notice-t" aria-describedby="notice-b" hidden={phase !== 'shown'}>
       <div className="notice__band">
         <ShiftGlyph size={16} />
-        <span>SHIFT · Saxion</span>
+        <span>Saxion · Opruimen</span>
         <span className="notice__time">nu</span>
       </div>
       <div className="notice__body">
@@ -73,6 +70,7 @@ export function NotificationDemo() {
           <nav className="presenter__links" aria-label="Demo-navigatie">
             <button className="btn btn--ghost btn--sm" onClick={() => setRun((r) => r + 1)}>Opnieuw afspelen</button>
             <a href="#/kanalen">Alle kanalen</a>
+            <a href="#/">Naar de app</a>
             <a href="#/onderzoek">Onderzoek</a>
           </nav>
         </div>
@@ -95,6 +93,7 @@ export function NotificationDemo() {
           </div>
         )}
       </main>
+      <footer className="demo__foot"><Disclaimer /></footer>
     </div>
   );
 }
@@ -109,7 +108,7 @@ function LmsMock({ bell }: { bell: boolean }) {
   return (
     <div className="lms" aria-hidden="true">
       <div className="lms__bar">
-        <SaxionMark />
+        <SaxionText />
         <span className="lms__app">Brightspace</span>
         <span className="lms__sp" />
         <span className={`lms__bell${bell ? ' has-dot' : ''}`}>

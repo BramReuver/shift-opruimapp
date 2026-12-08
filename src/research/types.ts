@@ -28,7 +28,13 @@ export interface Session {
   taskStartedAt?: number;
   firstActionAt?: number;
   taskEndedAt?: number;
+  /** A2: geschat aantal bestanden dat een jaar niet geopend is, en het echte (voorbeeld)getal. */
   guess?: number;
+  actual?: number;
+  /** A3: 6 voorgestelde bestanden; hoeveel vinkjes (Weg) de deelnemer weghaalde, of koos hij zelf. */
+  a3?: { suggested: number; changed: number; choseSelf: boolean };
+  /** Versnellen: hoe vaak een hele stapel met één tik weg ging. */
+  stacksAll?: number;
   counts?: { opruimen: number; later: number; bewaren: number; verwijderd: number; bekeken: number; totaal: number };
   ratings: NoticeRating[];
   favorite?: NoticeId;

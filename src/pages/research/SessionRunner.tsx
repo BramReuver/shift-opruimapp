@@ -85,7 +85,7 @@ export function SessionRunner({ route }: { route: Route }) {
             s={s}
             onStart={() => !s.taskStartedAt && update({ taskStartedAt: Date.now() })}
             onFirst={() => update({ firstActionAt: Date.now() })}
-            onDone={(r) => advance({ counts: r.counts, guess: r.guess, taskEndedAt: Date.now() })}
+            onDone={(r) => advance({ ...r, taskEndedAt: Date.now() })}
           />
         )}
         {s.step === 'vragen' && <Survey onDone={(survey) => advance({ survey })} />}

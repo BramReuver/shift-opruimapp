@@ -2,14 +2,14 @@
 
 | Onderdeel | Nu (demo) | Nodig voor echt gebruik | Wie |
 |---|---|---|---|
-| Melding in Brightspace | Gesimuleerde weergave (`#/`) | Een aankondiging of intelligent agent in Brightspace (D2L) die na de laatste deadline van een blok een bericht met een link naar `…/#/campagne?bron=brightspace` stuurt | Brightspace-beheer / onderwijsondersteuning |
+| Melding in Brightspace | Gesimuleerde weergave (`#/melding`) | Een aankondiging of intelligent agent in Brightspace (D2L) die na de laatste deadline van een blok een bericht met een link naar `…/#/?bron=brightspace` stuurt | Brightspace-beheer / onderwijsondersteuning |
 | Teams- of pushmelding | Gesimuleerd | Een Teams-activiteitsmelding via Graph (`TeamsActivity.Send`) of de Saxion-app | Saxion IT |
-| Intranetpagina | Volledig werkend (`#/campagne`) | Hosting op het intranet, of een link of iframe vanuit de intranetpagina | Communicatie |
+| Intranetpagina | Link naar het startscherm (`#/?bron=intranet`; `#/campagne` werkt ook) | Hosting op het intranet, of een link of iframe vanuit de intranetpagina | Communicatie |
 | Narrowcasting | Eindbeeld met QR (`#/kanalen`) | De echte URL in de QR-code (wordt automatisch gegenereerd na publicatie) | Robbie / facilitair |
 | Inloggen met Saxion-account | Niet aanwezig | App-registratie in Entra ID, MSAL (`@azure/msal-browser`) met PKCE | Saxion IT |
-| Persoonlijk inzicht | Voorbeeldgegevens | Graph `Files.Read`: `GET /me/drive` (quota), zoeken of doorlopen van items met `lastModifiedDateTime`, `shared`, `quickXorHash` | Saxion IT + privacy officer |
-| Indeling in versnellingen | Werkt al op metadata (`src/domain/classify.ts`) | Niets: dezelfde functie werkt op Graph-data via `mapDriveItem()` | — |
-| Daadwerkelijk verwijderen | Gesimuleerd + zelfgerapporteerd | Graph `Files.ReadWrite`: `DELETE /me/drive/items/{id}` verplaatst naar de prullenbak. Alleen bij HTTP 204 krijgt een bestand de status `confirmed` | Saxion IT |
+| Bestanden op de kaarten | 15 voorbeeldbestanden (`src/data/sampleFiles.ts`) | Graph `Files.Read`: `GET /me/drive` (quota), zoeken of doorlopen van items met `lastModifiedDateTime`, `shared`, `quickXorHash` | Saxion IT + privacy officer |
+| Indeling in versnellingen (variant Versnellen) | Werkt al op metadata (`src/domain/classify.ts`) | Niets: dezelfde functie werkt op Graph-data via `mapDriveItem()` | — |
+| Daadwerkelijk verwijderen | **Uit.** De student verwijdert zelf in OneDrive en vinkt af ("Echt opgeruimd"); `CAMPAIGN.graphDeleteEnabled` staat op `false` | Graph `Files.ReadWrite`: `DELETE /me/drive/items/{id}` verplaatst naar de prullenbak. Alleen bij HTTP 204 krijgt een bestand de status `confirmed` | Saxion IT |
 | Herinnering | Werkend (.ics / Outlook / Google) | Optioneel: rechtstreeks in de agenda via Graph `Calendars.ReadWrite` | — |
 | Onderzoeksdata | Lokaal, met JSON-export en -import | Bij grootschalig gebruik: een opslag binnen Saxion (bijv. SharePoint-lijst) plus een verwerkersovereenkomst | Onderzoeksteam |
 

@@ -1,30 +1,56 @@
-/* Huisstijl-tokens. Geel/zwart/off-white + Arial. Pas hier aan na controle met de Saxion-huisstijlgids. */
+/*
+ * Saxion-huisstijl — de enige plek waar kleuren, lettertype en vormen staan.
+ * Bronnen (december 2026):
+ *  - saxion.edu/about-saxion/press/marketing-kit: Saxion-groen #009c82 (RGB 0 156 130).
+ *  - publieke stylesheet van saxion.edu: tekstkleuren #1f2b2c / #485455, lijnen #d2d8d8,
+ *    vlakken #f0f4f4, donkergroen #006958, accenten blauw #007899 en magenta #ce154f,
+ *    focusrand oranje #c96500, afronding 3px, lettertype Avenir Next.
+ * Contrast (WCAG AA) staat per kleur genoteerd: tekst ≥ 4.5:1, grote tekst/iconen ≥ 3:1.
+ */
 :root {
-  --yellow: #ffd100;
-  --yellow-soft: #fff3b0;
-  --ink: #111111;
-  --ink-2: #3b3b3b; /* secundaire tekst: 10.9:1 op paper */
-  --ink-3: #5c5c5c; /* tertiaire tekst: 6.4:1 op paper */
-  --paper: #f6f4ee;
-  --paper-2: #ece9e0;
-  --white: #ffffff;
-  --line: #111111;
-  --hair: #cfcbc0;
-  --ok: #1d6b3a; /* bewaren */
-  --warn: #8a5a00;
-  --danger: #a3261c;
+  /* Merk */
+  --brand: #009c82;          /* Saxion-groen: vlakken, grote elementen (3.5:1 op wit → alleen ≥ 24px of niet-tekst) */
+  --brand-strong: #006958;   /* knoppen en links: wit erop 6.6:1 */
+  --brand-tint: #e3f3f0;     /* lichte groene vlakken */
 
-  --font: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-  --fs-xs: 0.75rem;
-  --fs-s: 0.875rem;
-  --fs-m: 1rem;
+  /* Neutraal */
+  --ink: #1f2b2c;            /* hoofdtekst: 14.6:1 op wit */
+  --ink-2: #485455;          /* secundaire tekst: 7.9:1 op wit */
+  --ink-3: #5f6a6b;          /* tertiair: 5.6:1 op wit */
+  --line: #d2d8d8;
+  --line-2: #e2e7e7;
+  --bg: #f0f4f4;
+  --surface: #ffffff;
+
+  /* Swipe-keuzes (allemaal uit het Saxion-webpalet; wit erop ≥ 5:1) */
+  --weg: #ce154f;            /* magenta, 5.5:1 */
+  --weg-strong: #a4103f;
+  --weg-tint: #fbe7ed;
+  --bewaar: #006958;         /* donkergroen, 6.6:1 */
+  --bewaar-tint: #e3f3f0;
+  --later: #007899;          /* blauw, 5.1:1 */
+  --later-strong: #005066;   /* Saxion-donkerblauw: tekst op --later-tint */
+  --later-tint: #e2f1f5;
+
+  --focus: #c96500;          /* Saxion-focuskleur, 3.9:1 op wit */
+
+  /* Typografie: Avenir Next zoals saxion.edu; Nunito Sans (open licentie, lokaal meegeleverd)
+     als zichtbaar alternatief zodat de app overal hetzelfde oogt. */
+  --font: 'Nunito Sans Variable', 'Avenir Next', Avenir, system-ui, sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-s: 0.9375rem;
+  --fs-m: 1.0625rem;
   --fs-l: 1.25rem;
-  --fs-xl: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
-  --fs-xxl: clamp(2.2rem, 1.4rem + 3.4vw, 3.75rem);
-  --fs-num: clamp(3rem, 2rem + 5vw, 6rem);
+  --fs-xl: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem);
+  --fs-xxl: clamp(2rem, 1.4rem + 2.6vw, 2.75rem);
 
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  --maxw: 1180px;
+  /* Vorm */
+  --r-s: 3px;                /* zoals saxion.edu */
+  --r-m: 12px;               /* kaarten */
+  --shadow: 0 1px 2px rgba(31, 43, 44, 0.08), 0 8px 24px rgba(31, 43, 44, 0.08);
+  --shadow-lift: 0 2px 4px rgba(31, 43, 44, 0.1), 0 16px 40px rgba(31, 43, 44, 0.14);
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  --maxw: 1080px;
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --ease-shift: cubic-bezier(0.65, 0, 0.25, 1.15);
 }

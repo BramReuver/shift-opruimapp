@@ -1,6 +1,6 @@
 /**
  * Lokale opslag met versienummer en namespaces.
- * - 'student'  : voortgang van de student (alleen op dit apparaat)
+ * - 'flow'     : voortgang van de student in de swipe-flow (alleen op dit apparaat)
  * - 'research' : echte testdata (onderzoeksomgeving)
  * - 'research-sim' : gesimuleerde onderzoeksdata — strikt gescheiden van 'research'
  * Er gaat niets naar een server.
@@ -8,7 +8,7 @@
 const PREFIX = 'saxion-shift';
 const VERSION = 1;
 
-export type Namespace = 'student' | 'research' | 'research-sim' | 'research-config';
+export type Namespace = 'flow' | 'research' | 'research-sim' | 'research-config';
 
 const key = (ns: Namespace) => `${PREFIX}:${ns}:v${VERSION}`;
 
