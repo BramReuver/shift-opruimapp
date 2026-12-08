@@ -1,238 +1,337 @@
-/* End-to-end test van de volledige gebruikersreis + onderzoeksomgeving.
-   Gebruik: npm run build && npx vite preview --port 4173 &  node scripts/e2e.cjs
-   Screenshots komen in test-results/. */
+/* End-to-end test van de studentflow (swipen) + de onderzoeksomgeving.
+   Gebruik: npm run build && npx vite preview --port 4173 &   node scripts/e2e.cjs
+   Screenshots komen in test-results/ (SHOTS=docs/screenshots om de docs bij te werken). */
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const BASE = process.env.BASE || 'http://localhost:4173/';
-const OUT = path.join(__dirname, '../test-results');
+const OUT = path.resolve(process.env.SHOTS || path.join(__dirname, '../test-results'));
 fs.mkdirSync(OUT, { recursive: true });
 
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 
-async function journey(browser, name, ctxOpts) {
-  const ctx = await browser.newContext({ ...ctxOpts, acceptDownloads: true });
-  const page = await ctx.newPage();
+function track(page) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
+  return errors;
+}
+
+const pos = async (page) => (await page.locator('.status__pos').innerText()).replace(/\s+/g, ' ').trim();
+
+async function drag(page, dx, dy) {
+  const card = page.locator('.deck__card--top');
+  const b = await card.boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx * 0.6, y + dy * 0.6, { steps: 6 });
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  return async () => { await page.mouse.up(); await page.waitForTimeout(380); };
+}
+
+async function act(page, name) {
+  await page.locator('.deck__actions').getByRole('button', { name }).click();
+  await page.waitForTimeout(330);
+}
+
+async function journey(browser, name, ctxOpts) {
+  const ctx = await browser.newContext({ ...ctxOpts, acceptDownloads: true, timezoneId: 'Europe/Amsterdam', locale: 'nl-NL' });
+  const page = await ctx.newPage();
+  const errors = track(page);
   const shot = (n, full = false) => page.screenshot({ path: path.join(OUT, `${name}-${n}.png`), fullPage: full });
 
-  // Fase 1 — melding
-  await page.goto(BASE + '#/');
-  await page.getByRole('alertdialog').waitFor();
+  // 1 — Start (via een campagnekanaal)
+  await page.goto(BASE + '#/?bron=narrowcasting');
+  await page.getByText('Duurt ongeveer 3 minuten').waitFor();
   await page.waitForTimeout(700);
-  await shot('01-melding');
-  // Niet nu → snooze
-  await page.getByRole('button', { name: 'Niet nu' }).click();
-  await page.getByText('Prima, geen probleem.').waitFor();
-  await shot('01b-niet-nu');
-  await page.getByRole('button', { name: 'Melding opnieuw tonen' }).click();
-  await page.getByRole('tab', { name: 'Telefoon' }).click();
-  await page.getByRole('alertdialog').waitFor();
-  await page.waitForTimeout(700);
-  await shot('01c-telefoon');
-  await page.getByRole('tab', { name: 'Brightspace' }).click();
-  await page.getByRole('button', { name: 'Start met opruimen' }).first().waitFor();
-  await page.waitForTimeout(1000);
-  await page.getByRole('alertdialog').getByRole('button', { name: /Start met opruimen/ }).click();
+  await shot('01-start');
+  assert(await page.getByText('Studentenprototype SHIFT, geen officiële Saxion-app.').isVisible(), 'disclaimer op start');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 
-  // Fase 2 — campagne
-  await page.waitForURL(/campagne\?bron=brightspace/);
-  await page.waitForTimeout(600);
-  await shot('02-campagne', true);
-  await page.getByRole('button', { name: /Start met opruimen/ }).first().click();
-
-  // Fase 3 — inzicht
-  await page.waitForURL(/inzicht/);
-  await page.waitForTimeout(1000);
-  await shot('03-inzicht', true);
-  await page.getByLabel(/2-minutenklok/).check();
-  await page.getByRole('button', { name: /Schakel naar de 1/ }).click();
-
-  // Fase 4/5 — versnelling 1 via voorstel
-  await page.waitForURL(/schakelen/);
-  await page.getByRole('heading', { name: 'Losse rommel' }).waitFor();
-  await shot('04-gear1-intro');
-  await page.getByRole('button', { name: /Bekijk ons voorstel/ }).click();
-  await shot('05-gear1-voorstel', true);
-  await page.getByRole('button', { name: 'Bevestig keuzes' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Ja, klopt' }).click();
-  await page.getByRole('button', { name: /Schakel naar de 2/ }).waitFor();
-  await shot('06-gear1-klaar');
-  await page.getByRole('button', { name: /Schakel naar de 2/ }).click();
-
-  // Versnelling 2 — één voor één, eerst vegen
-  await page.getByRole('heading', { name: /Oude versies/ }).waitFor();
-  await page.getByRole('button', { name: /Eén voor één/ }).click();
-  const top = page.locator('.deck__top');
-  await top.waitFor();
-  const box = await top.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + 60);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 70, box.y + 64, { steps: 5 });
-  await shot('07-swipe-bezig');
-  await page.mouse.move(box.x + box.width / 2 - 180, box.y + 70, { steps: 5 });
-  await page.mouse.up();
+  // 2 — Swipen
+  await page.waitForURL(/swipen/);
+  await page.locator('.deck__card--top').waitFor();
+  assert((await pos(page)) === '1 van 15', 'positie 1 van 15: ' + (await pos(page)));
+  assert((await page.locator('.status__weg').innerText()).includes('0 MB'), 'nog 0 MB weg');
   await page.waitForTimeout(400);
-  // Terugdraaien en opnieuw
-  await page.getByRole('button', { name: 'Vorige keuze terugdraaien' }).click();
+  await shot('02-swipen');
+
+  // Slepen naar links: label WEG verschijnt tijdens het slepen
+  let release = await drag(page, -150, 6);
+  assert(await page.locator('.stamp--opruimen').isVisible(), 'WEG-label tijdens slepen');
+  await shot('03-slepen-weg');
+  await release();
+  assert((await pos(page)) === '2 van 15', 'na swipe links: ' + (await pos(page)));
+  const weg1 = await page.locator('.status__weg').innerText();
+  assert(!weg1.includes('0 MB'), 'MB-teller loopt op: ' + weg1);
+
+  // Kort slepen = terugveren, geen keuze
+  release = await drag(page, 40, 0);
+  await release();
+  assert((await pos(page)) === '2 van 15', 'kleine sleep telt niet');
+
+  // Slepen omhoog = Later, naar rechts = Bewaar
+  release = await drag(page, 0, -160);
+  assert(await page.locator('.stamp--later').isVisible(), 'LATER-label');
+  await release();
+  release = await drag(page, 170, 0);
+  assert(await page.locator('.stamp--bewaren').isVisible(), 'BEWAAR-label');
+  await release();
+  assert((await pos(page)) === '4 van 15', 'drie keuzes: ' + (await pos(page)));
+
+  // Ongedaan maken
+  await page.getByRole('button', { name: /Ongedaan maken/ }).click();
   await page.waitForTimeout(300);
-  for (let i = 0; i < 12; i++) {
-    const done = await page.getByRole('button', { name: /Schakel naar de 3/ }).isVisible().catch(() => false);
-    if (done) break;
-    if (ctxOpts.isMobile) await page.locator('.deck__actions').getByRole('button', { name: i % 3 === 2 ? 'Bewaren' : 'Opruimen' }).click({ force: true });
-    else await page.keyboard.press(i % 3 === 2 ? 'ArrowRight' : 'ArrowLeft');
-    await page.waitForTimeout(350);
-  }
-  await page.getByRole('button', { name: /Schakel naar de 3/ }).click();
+  assert((await pos(page)) === '3 van 15', 'undo: ' + (await pos(page)));
 
-  // Versnelling 3 — voorstel, één aanpassing
-  await page.getByRole('heading', { name: 'Gedeeld met anderen' }).waitFor();
-  await page.getByRole('button', { name: /Bekijk ons voorstel/ }).click();
-  await page.locator('.plist__row').first().getByRole('radio', { name: 'Bewaren' }).check();
-  await page.getByRole('button', { name: 'Bevestig keuzes' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Ja, klopt' }).click();
-  await page.getByRole('button', { name: /Schakel naar de 4/ }).click();
+  // Toetsenbord (zonder slepen)
+  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(330);
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(330);
+  await page.keyboard.press('z'); await page.waitForTimeout(330);
+  assert((await pos(page)) === '4 van 15', 'toetsen + z: ' + (await pos(page)));
 
-  // Versnelling 4 — geen voorstel
-  await page.getByRole('heading', { name: 'Even over nadenken' }).waitFor();
-  assert(!(await page.getByRole('button', { name: /Bekijk ons voorstel/ }).isVisible()), 'gear 4 should not offer proposal');
-  await page.getByRole('button', { name: /Eén voor één/ }).click();
-  await shot('08-gear4-vel');
-  const seq = ['Later', 'Bewaren', 'Opruimen', 'Bewaren', 'Opruimen'];
+  // Rest met knoppen
+  const seq = ['Weg', 'Bewaar', 'Weg', 'Later', 'Bewaar', 'Weg', 'Bewaar', 'Weg', 'Bewaar', 'Bewaar', 'Weg', 'Bewaar'];
   for (const s of seq) {
-    if (await page.getByRole('button', { name: /Naar je overzicht/ }).isVisible().catch(() => false)) break;
-    await page.locator('.deck__actions').getByRole('button', { name: s }).click({ force: true });
-    await page.waitForTimeout(350);
+    if (page.url().includes('samenvatting')) break;
+    await act(page, s);
   }
-  await page.getByRole('button', { name: /Naar je overzicht/ }).click();
 
-  // Fase 6 — overzicht
-  await page.waitForURL(/overzicht/);
-  await shot('09-overzicht', true);
-  await page.getByRole('button', { name: 'Simuleer opruimen' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Simuleer' }).click();
-  await page.getByRole('button', { name: 'Gedaan' }).waitFor();
-  // Zelf-gerapporteerd: één bestand afvinken
-  await page.getByRole('button', { name: 'Ik heb OneDrive al open' }).click();
-  await page.locator('.manual input[type=checkbox]').first().check();
-  await shot('10-overzicht-na', true);
-  await page.getByRole('button', { name: /Bekijk je resultaat/ }).click();
+  // Herladen halverwege zou al bewaard zijn; nu samenvatting
+  await page.waitForURL(/samenvatting/);
+  await page.waitForTimeout(1200);
+  await shot('04-samenvatting', true);
+  const tally = (await page.locator('.tally3').innerText()).replace(/\s+/g, ' ');
+  // slepen: weg+later (bewaar ongedaan), toetsen: bewaar (weg ongedaan), knoppen: 5 weg, 6 bewaar, 1 later
+  assert(/6 weg 7 bewaard 2 later/.test(tally), 'tellingen: ' + tally);
+  assert(await page.getByText('[x] kWh').isVisible(), 'kWh als placeholder');
 
-  // Fase 7 — resultaat
-  await page.waitForURL(/resultaat/);
+  // Later-stapel opnieuw bekijken → terug naar swipen met 2 kaarten
+  await page.getByRole('button', { name: /Later-stapel nu bekijken \(2\)/ }).click();
+  await page.waitForURL(/swipen/);
+  await act(page, 'Weg');
+  await act(page, 'Bewaar');
+  await page.waitForURL(/samenvatting/);
   await page.waitForTimeout(1100);
-  await shot('11-resultaat', true);
+  const tally2 = (await page.locator('.tally3').innerText()).replace(/\s+/g, ' ');
+  assert(/7 weg 8 bewaard 0 later/.test(tally2), 'na later-stapel: ' + tally2);
+  await page.getByRole('button', { name: 'Verwijder nu in OneDrive' }).click();
+
+  // 4 — OneDrive-checklist
+  await page.waitForURL(/opruimen/);
+  await page.getByText('Echt opgeruimd: 0 van 7').waitFor();
+  const od = page.getByRole('link', { name: /Open OneDrive/ });
+  assert((await od.getAttribute('target')) === '_blank', 'OneDrive in nieuw venster');
+  await page.locator('.checklist input[type=checkbox]').nth(0).check();
+  await page.locator('.checklist input[type=checkbox]').nth(2).check();
+  await page.getByText('Echt opgeruimd: 2 van 7').waitFor();
+  await shot('05-onedrive', true);
+  await page.getByRole('button', { name: /Verder, de rest doe ik later/ }).click();
+
+  // 5 — Plannen
+  await page.waitForURL(/plannen/);
+  assert(await page.getByRole('button', { name: 'Klaar' }).isDisabled(), 'Klaar uit zonder moment');
+  await page.getByText('Vrijdag 16:00', { exact: false }).first().click();
+  await page.getByText(/Als .*, dan ruim ik 3 minuten op\./).waitFor();
   const dl = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Zet in mijn agenda/ }).click();
-  const d = await dl;
-  const ics = fs.readFileSync(await d.path(), 'utf8');
-  assert(ics.includes('BEGIN:VEVENT') && ics.includes('SUMMARY:Even terugschakelen'), 'ics content');
-  await page.getByText('Gepland.').waitFor();
-  const ledger = await page.locator('.ledger').innerText();
-  assert(/Zelf verwijderd in OneDrive\s+1/.test(ledger), 'self-reported count 1: ' + ledger);
+  await page.getByRole('button', { name: 'Zet in mijn agenda' }).click();
+  const ics = fs.readFileSync(await (await dl).path(), 'utf8');
+  assert(ics.includes('BEGIN:VEVENT') && ics.includes('3 minuten opruimen'), 'ics-inhoud');
+  assert(/DTSTART[^\n]*T1[45]0000/.test(ics), 'vrijdag 16:00 lokale tijd in ics: ' + (ics.match(/DTSTART[^\n]*/) || [''])[0]);
+  await page.getByRole('status').getByText(/Herinnering gezet/).waitFor();
+  await shot('06-plannen', true);
+  await page.getByRole('button', { name: 'Klaar' }).click();
+
+  // 6 — Bedankt
+  await page.waitForURL(/klaar/);
+  await page.getByRole('heading', { name: 'Dank je wel!' }).waitFor();
+  const list = await page.locator('.thanks__list').innerText();
+  assert(/Bekeken: 15 van 15/.test(list) && /Echt opgeruimd: 2 van 7/.test(list), 'bedankt-lijst: ' + list);
+  await shot('07-klaar');
 
   // Persistentie na herladen
   await page.reload();
-  await page.getByText('Gepland.').waitFor();
-  const tally = await page.locator('.tally').innerText();
-  assert(tally.includes('25'), 'reviewed all 25 after reload: ' + tally);
+  await page.getByRole('heading', { name: 'Dank je wel!' }).waitFor();
+  assert(/Echt opgeruimd: 2 van 7/.test(await page.locator('.thanks__list').innerText()), 'na herladen');
+
+  // Kanalen + melding leiden naar het startscherm
+  await page.getByRole('button', { name: /Opnieuw beginnen/ }).click();
+  await page.goto(BASE + '#/melding');
+  await page.getByRole('alertdialog').waitFor();
+  await page.waitForTimeout(700);
+  await shot('08-melding');
+  await page.getByRole('alertdialog').getByRole('button', { name: /Start/ }).first().click();
+  await page.waitForURL(/#\/\?bron=/);
+  await page.getByText('Duurt ongeveer 3 minuten').waitFor();
+  await page.goto(BASE + '#/kanalen');
+  await page.waitForTimeout(500);
+  await shot('09-kanalen', true);
 
   await ctx.close();
   return errors;
 }
 
-async function research(browser, name, ctxOpts) {
-  const ctx = await browser.newContext({ ...ctxOpts, acceptDownloads: true });
+/** Reduced motion: de flow moet zonder animaties en zonder slepen werken. */
+async function reducedMotion(browser, name, ctxOpts) {
+  const ctx = await browser.newContext({ ...ctxOpts, reducedMotion: 'reduce', timezoneId: 'Europe/Amsterdam', locale: 'nl-NL' });
   const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const errors = track(page);
+  await page.goto(BASE + '#/');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('.deck__card--top').waitFor();
+  // Alleen met Tab + Enter
+  for (let i = 0; i < 15; i++) {
+    const btn = page.locator('.deck__actions').getByRole('button', { name: i % 2 ? 'Bewaar' : 'Weg' });
+    await btn.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(320);
+  }
+  await page.waitForURL(/samenvatting/);
+  const tally = (await page.locator('.tally3').innerText()).replace(/\s+/g, ' ');
+  assert(/8 weg 7 bewaard 0 later/.test(tally), 'reduced motion tellingen: ' + tally);
+  await ctx.close();
+  return errors;
+}
+
+async function runVariant(page, variant, shot) {
+  await page.goto(BASE + '#/onderzoek');
+  await page.getByLabel('Variant prototype A').selectOption(variant);
+  await page.getByRole('button', { name: 'Maak aan en start' }).click();
+  await page.getByRole('button', { name: 'Start sessie' }).click();
+  await page.getByLabel(/doe vrijwillig mee/).check();
+  await page.getByRole('button', { name: 'Beginnen' }).click();
+
+  if (variant === 'A1') {
+    await page.locator('.bignum__n').waitFor();
+    await shot('r-a1-getal');
+    await page.getByRole('button', { name: /Bekijk ze één voor één/ }).click();
+    for (const s of ['Weg', 'Bewaar', 'Weg', 'Later']) await act(page, s);
+    await page.getByRole('button', { name: 'Ik ben klaar' }).click();
+  }
+  if (variant === 'A2') {
+    await page.getByLabel('Jouw schatting').fill('500');
+    await shot('r-a2-raden');
+    await page.getByRole('button', { name: 'Laat zien' }).click();
+    await page.getByText(/Jij gokte/).waitFor();
+    await page.getByText(/meer dan je dacht/).waitFor();
+    await shot('r-a2-onthulling');
+    await page.getByRole('button', { name: /Bekijk ze één voor één/ }).click();
+    for (const s of ['Weg', 'Weg', 'Bewaar']) await act(page, s);
+    await page.getByRole('button', { name: 'Ik ben klaar' }).click();
+  }
+  if (variant === 'A3') {
+    await page.getByText(/Wij stellen deze 6 voor/).waitFor();
+    await page.getByRole('button', { name: /Bevestig \(6 weg\)/ }).waitFor();
+    // Eén voorstel corrigeren naar Bewaar
+    await page.locator('.seg3').first().getByRole('radio', { name: 'Bewaar' }).check();
+    await page.getByRole('button', { name: /Bevestig \(5 weg\)/ }).waitFor();
+    await shot('r-a3-voorstel', true);
+    await page.getByRole('button', { name: /Bevestig \(5 weg\)/ }).click();
+    // Daarna de overige 9 swipen of meteen klaar
+    await page.getByRole('button', { name: 'Ik ben klaar' }).click();
+  }
+  if (variant === 'VERS') {
+    await page.getByText('Versnelling 1 van 4').waitFor();
+    await shot('r-vers-1');
+    await page.getByRole('button', { name: 'Hele stapel weg' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Ja, alle \d+ weg/ }).click();
+    await page.getByRole('button', { name: 'Schakel naar 2' }).click();
+    await page.getByRole('button', { name: 'Swipe deze stapel' }).click();
+    for (let i = 0; i < 20; i++) {
+      if (await page.getByRole('button', { name: 'Schakel naar 3' }).isVisible().catch(() => false)) break;
+      await act(page, i % 2 ? 'Bewaar' : 'Weg');
+    }
+    await page.getByRole('button', { name: 'Schakel naar 3' }).click();
+    await shot('r-vers-3');
+    await page.getByRole('button', { name: 'Ik ben klaar' }).click();
+  }
+
+  // Bevestigen
+  await page.getByRole('heading', { name: 'Je opruimlijst' }).waitFor();
+  const confirm = page.getByRole('button', { name: /Ruim \d+ bestanden op/ });
+  const label = await confirm.innerText();
+  await confirm.click();
+
+  // Vragen + vier meldingen + favoriet
+  for (const g of ['vrijwilligheid', 'bereidheid']) await page.locator(`input[name=${g}][value="6"]`).check({ force: true });
+  await page.getByRole('button', { name: 'Verder' }).click();
+  for (let i = 0; i < 4; i++) {
+    await page.getByText(`Melding ${i + 1} van 4`).waitFor();
+    if (i === 0 && variant === 'A2') await shot('r-melding', true);
+    for (const k of ['opvallend', 'geloofwaardig', 'klikintentie']) await page.locator(`input[name$="-${k}"][value="${5 + (i % 3)}"]`).check({ force: true });
+    await page.getByRole('button', { name: i < 3 ? 'Volgende melding' : 'Verder' }).click();
+  }
+  await page.locator('.fav').nth(1).click();
+  await page.getByRole('button', { name: 'Afronden' }).click();
+  await page.getByText('Dank je wel!').waitFor();
+  return label;
+}
+
+async function research(browser, name, ctxOpts) {
+  const ctx = await browser.newContext({ ...ctxOpts, acceptDownloads: true, timezoneId: 'Europe/Amsterdam', locale: 'nl-NL' });
+  const page = await ctx.newPage();
+  const errors = track(page);
   const shot = (n, full = false) => page.screenshot({ path: path.join(OUT, `${name}-${n}.png`), fullPage: full });
 
   await page.goto(BASE + '#/onderzoek');
   await page.getByLabel('Toegangscode').fill('fout');
   await page.getByRole('button', { name: 'Openen' }).click();
   await page.getByText('Onjuiste code.').waitFor();
-  await page.getByLabel('Toegangscode').fill('shift2026');
+  await page.getByLabel('Toegangscode').fill(process.env.CODE || 'shift2026');
   await page.getByRole('button', { name: 'Openen' }).click();
 
-  // Dashboard zonder data mag geen cijfers tonen
   await page.goto(BASE + '#/onderzoek/dashboard');
   await page.getByText('Nog geen echte testdata.').waitFor();
-  await page.goto(BASE + '#/onderzoek');
 
-  await page.getByLabel('Variant prototype A').selectOption('A2');
-  await page.getByRole('button', { name: 'Maak aan en start' }).click();
-  await page.getByRole('button', { name: 'Start sessie' }).click();
-  await page.getByLabel(/doe vrijwillig mee/).check();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  // A2: raad eerst
-  await page.getByLabel('Jouw schatting in procenten').fill('25');
-  await shot('r01-raad');
-  await page.getByRole('button', { name: 'Laat zien' }).click();
-  await page.getByText(/Jij gokte/).waitFor();
-  await page.getByRole('button', { name: /Bekijk de bestanden/ }).click();
-  for (let i = 0; i < 6; i++) { await page.locator('.deck__actions').getByRole('button', { name: i % 2 ? 'Bewaren' : 'Opruimen' }).click({ force: true }); await page.waitForTimeout(300); }
-  await page.getByRole('button', { name: 'Ik ben klaar' }).click();
-  await page.getByRole('button', { name: /Ruim 3 bestanden op/ }).click();
-  // Vragen
-  for (const g of ['vrijwilligheid', 'bereidheid']) await page.locator(`input[name=${g}][value="6"]`).check({ force: true });
-  await page.getByRole('button', { name: 'Verder' }).click();
-  // Vier meldingen
-  for (let i = 0; i < 4; i++) {
-    await page.getByText(`Melding ${i + 1} van 4`).waitFor();
-    if (i === 0) await shot('r02-melding', true);
-    for (const k of ['opvallend', 'geloofwaardig', 'klikintentie']) await page.locator(`input[name$="-${k}"][value="${5 + (i % 3)}"]`).check({ force: true });
-    await page.getByRole('button', { name: i < 3 ? 'Volgende melding' : 'Verder' }).click();
-  }
-  await page.locator('.fav').nth(2).click();
-  await shot('r03-favoriet', true);
-  await page.getByRole('button', { name: 'Afronden' }).click();
-  await page.getByText('Dank je wel!').waitFor();
+  const labels = {};
+  for (const v of ['A1', 'A2', 'A3', 'VERS']) labels[v] = await runVariant(page, v, shot);
+  assert(labels.A3.includes('Ruim 5'), 'A3 bevestigt 5: ' + labels.A3);
 
   await page.goto(BASE + '#/onderzoek/dashboard');
   await page.locator('.kpis').waitFor();
-  await shot('r04-dashboard-echt', true);
+  await shot('r-dashboard', true);
   const kpi = await page.locator('.kpis').innerText();
-  assert(/Deelnemers\s+1/.test(kpi), 'one participant: ' + kpi);
+  assert(/Deelnemers\s+4/.test(kpi), 'vier deelnemers: ' + kpi);
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'CSV: sessies' }).click();
   const csv = fs.readFileSync(await (await dl).path(), 'utf8');
-  assert(csv.includes('herkomst;') && csv.includes('echt;'), 'csv real');
+  const head = csv.split('\n')[0];
+  for (const col of ['a2_schatting', 'a2_kloof', 'a3_vinkjes_weggehaald', 'vers_hele_stapels_weg']) assert(head.includes(col), 'csv-kolom ' + col);
+  assert(csv.includes(';500;1270;770;'), 'A2-schatting en kloof in csv');
 
   // Gesimuleerd blijft gescheiden
   await page.goto(BASE + '#/onderzoek');
   await page.getByRole('button', { name: /Genereer 40 gesimuleerde sessies/ }).click();
   await page.getByText('Gesimuleerde data.', { exact: false }).first().waitFor();
-  await shot('r05-dashboard-sim', true);
   await page.getByRole('tab', { name: 'Echte testdata' }).click();
   await page.waitForFunction(() => !document.querySelector('.simbanner'));
   const kpi2 = await page.locator('.kpis').innerText();
-  assert(/Deelnemers\s+1/.test(kpi2), 'real still 1 after sim: ' + kpi2);
+  assert(/Deelnemers\s+4/.test(kpi2), 'echt blijft 4 na simulatie: ' + kpi2);
   await ctx.close();
   return errors;
 }
 
 (async () => {
   const browser = await chromium.launch();
+  const scale = Number(process.env.SCALE || 1);
   const runs = [
-    ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],
+    ['desktop', { viewport: { width: 1280, height: 860 }, deviceScaleFactor: scale }],
     ['mobiel', { ...devices['iPhone 13'] }],
   ];
   let fail = false;
   for (const [n, o] of runs) {
-    for (const [label, fn] of [['reis', journey], ['onderzoek', research]]) {
+    for (const [label, fn] of [['flow', journey], ['reduced-motion', reducedMotion], ['onderzoek', research]]) {
       try {
-        const errs = await fn(browser, `${n}`, o);
+        const errs = await fn(browser, n, o);
         console.log(`✓ ${n} ${label}${errs.length ? `  (console: ${errs.join(' | ')})` : ''}`);
         if (errs.length) fail = true;
       } catch (e) {
         fail = true;
         for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(OUT, `FAIL-${n}-${label}.png`) }).catch(() => {});
-        console.log(`✗ ${n} ${label}: ${e.message.split('\n').slice(0,6).join(' ⏎ ')}`);
+        console.log(`✗ ${n} ${label}: ${e.message.split('\n').slice(0, 6).join(' ⏎ ')}`);
       }
     }
   }
