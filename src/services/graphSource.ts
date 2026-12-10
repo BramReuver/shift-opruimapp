@@ -97,7 +97,13 @@ export interface ListResult {
  * worden nooit kandidaat.
  */
 export async function listDriveFiles(client: GraphClient, opts: { rootId: string; rootPath: string[]; limit: number; signal?: AbortSignal; onProgress?: (p: ListProgress) => void }): Promise<ListResult> {
-  const queue: { id: string; path: string[]; shared: boolean }[] = [{ id: opts.rootId, path: opts.rootPath, shared: false }];
+  // Is de gekozen map zelf gedeeld? Dan geldt alles erin als gedeeld (bestanden erin hebben dat vaak niet zelf).
+  let rootShared = false;
+  if (opts.rootId !== 'root') {
+    const root = await client.json<DriveItem>(`/me/drive/items/${encodeURIComponent(opts.rootId)}?$select=id,shared,remoteItem`, { scopes: READ_SCOPES, signal: opts.signal });
+    rootShared = Boolean(root.shared || root.remoteItem);
+  }
+  const queue: { id: string; path: string[]; shared: boolean }[] = [{ id: opts.rootId, path: opts.rootPath, shared: rootShared }];
   const files: CandidateFile[] = [];
   let folders = 0;
   let skippedRemote = 0;
@@ -178,22 +184,34 @@ export async function deleteDriveFiles(client: GraphClient, known: ReadonlyMap<s
     } else if (f.sharedWith > 0 && !o.allowShared.has(id)) {
       fail('shared-not-allowed');
     } else {
+      const path = `/me/drive/items/${encodeURIComponent(id)}`;
+      const stopOn = (r: DeleteFailReason) => {
+        if (r === 'offline' || r === 'aborted' || r === 'forbidden') stop = r;
+      };
+      let del: Response | null = null;
       try {
-        const path = `/me/drive/items/${encodeURIComponent(id)}`;
-        const del = await client.request(path, { method: 'DELETE', scopes: WRITE_SCOPES, headers: f.etag ? { 'If-Match': f.etag } : {}, signal: o.signal, raw: true });
-        if (del.status === 204) {
-          // Controle: bestaat het item nog? Alleen 404 telt als technisch bevestigd.
-          const check = await client.request(`${path}?$select=id`, { scopes: READ_SCOPES, signal: o.signal, raw: true });
-          if (check.status === 404) out.push({ id, status: 'confirmed', bytes });
-          else fail('unverified');
-        } else if (del.status === 404) fail('not-found');
-        else if (del.status === 412) fail('changed');
-        else if (del.status === 403) fail('forbidden');
-        else fail('error');
+        del = await client.request(path, { method: 'DELETE', scopes: WRITE_SCOPES, headers: f.etag ? { 'If-Match': f.etag } : {}, signal: o.signal, raw: true });
       } catch (e) {
         const r = reasonFor(e);
         fail(r);
-        if (r === 'offline' || r === 'aborted' || r === 'forbidden') stop = r;
+        stopOn(r);
+      }
+      if (del?.status === 204) {
+        // Controle: bestaat het item nog? Alleen 404 telt als technisch bevestigd.
+        // Mislukt de controle zelf, dan is het bestand wél verwijderd maar niet bevestigd: nooit "niet verwijderd" melden.
+        try {
+          const check = await client.request(`${path}?$select=id`, { scopes: READ_SCOPES, signal: o.signal, raw: true });
+          if (check.status === 404) out.push({ id, status: 'confirmed', bytes });
+          else fail('unverified');
+        } catch (e) {
+          fail('unverified');
+          stopOn(reasonFor(e));
+        }
+      } else if (del) {
+        if (del.status === 404) fail('not-found');
+        else if (del.status === 412) fail('changed');
+        else if (del.status === 403) fail('forbidden');
+        else fail('error');
       }
     }
     o.onProgress?.(out.length, ids.length);

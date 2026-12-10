@@ -55,6 +55,9 @@ function drive(): Handler {
   return (url) => {
     const u = new URL(url);
     const p = u.pathname.replace('/v1.0', '');
+    if (p === '/me/drive/items/T') return json({ id: 'T' });
+    if (p === '/me/drive/items/T2') return json({ id: 'T2', shared: { scope: 'users' } });
+    if (p === '/me/drive/items/T2/children') return json({ value: [file('z', 'los.docx', 10)] });
     if (p === '/me/drive/root/children') return json({ value: [{ id: 'T', name: 'SHIFT-test', folder: { childCount: 6 } }, { id: 'D', name: 'Documenten', folder: { childCount: 1 } }, { id: 'X', name: 'Gedeeld met mij', remoteItem: {}, folder: {} }] });
     if (p === '/me/drive/items/T/children' && !u.searchParams.get('$skiptoken'))
       return json({ value: [file('a', 'Verslag_v1.docx', 1000), file('b', 'Verslag_v2.docx', 1200, { lastModifiedDateTime: iso(10) }), { id: 'S', name: 'Sub', folder: { childCount: 2 } }], '@odata.nextLink': `${BASE}/me/drive/items/T/children?$skiptoken=2` });
@@ -84,7 +87,7 @@ describe('listDriveFiles', () => {
   it('vraagt alleen de nodige velden', async () => {
     const { client, log } = setup(drive());
     await listDriveFiles(client, { rootId: 'T', rootPath: ['SHIFT-test'], limit: 300 });
-    const sel = new URL(log[0].url).searchParams.get('$select')!;
+    const sel = new URL(log.find((l) => l.url.includes('/children'))!.url).searchParams.get('$select')!;
     expect(sel.split(',').sort()).toEqual(['eTag', 'file', 'fileSystemInfo', 'folder', 'id', 'lastModifiedDateTime', 'name', 'parentReference', 'remoteItem', 'shared', 'size', 'webUrl'].sort());
   });
 
@@ -101,6 +104,12 @@ describe('listDriveFiles', () => {
     const r = await listDriveFiles(client, { rootId: 'T', rootPath: ['SHIFT-test'], limit: 2 });
     expect(r.files).toHaveLength(2);
     expect(r.truncated).toBe(true);
+  });
+
+  it('gedeelde testmap: alles erin geldt als gedeeld', async () => {
+    const { client } = setup(drive());
+    const r = await listDriveFiles(client, { rootId: 'T2', rootPath: ['Gedeelde test'], limit: 300 });
+    expect(r.files.map((f) => [f.id, f.sharedWith])).toEqual([['z', 1]]);
   });
 
   it('weigert een vervolgpagina op een ander adres', async () => {
@@ -216,6 +225,19 @@ describe('deleteDriveFiles', () => {
     const [r] = await deleteDriveFiles(client, known([cf('a')]), ['a'], { confirmed: true, allowShared: new Set() });
     expect(r.status).toBe('confirmed');
     expect(sleeps).toEqual([3000]);
+  });
+
+  it('204 maar de controle mislukt (offline) = niet bevestigd, nooit "niet verwijderd"', async () => {
+    const del = server();
+    let deletes = 0;
+    const { client } = setup((url, init) => {
+      if (init.method === 'DELETE') deletes++;
+      else if (deletes > 0) throw new TypeError('Failed to fetch');
+      return del(url, init);
+    });
+    const out = await deleteDriveFiles(client, known([cf('a'), cf('b')]), ['a', 'b'], { confirmed: true, allowShared: new Set() });
+    expect(out.map((o) => (o.status === 'failed' ? o.reason : o.status))).toEqual(['unverified', 'offline']);
+    expect(deletes).toBe(1);
   });
 
   it('offline: dit en de volgende bestanden "niet verwijderd", geen valse telling', async () => {

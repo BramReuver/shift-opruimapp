@@ -54,7 +54,7 @@ export const FAIL_TEXT: Record<DeleteFailReason, string> = {
   changed: 'Niet verwijderd: het bestand is gewijzigd sinds het laden. Voor de zekerheid overgeslagen.',
   'shared-not-allowed': 'Niet verwijderd: gedeeld bestand, niet apart aangevinkt.',
   'not-in-scope': 'Niet verwijderd: niet in de geladen map.',
-  unverified: 'Niet bevestigd: het bestand lijkt er nog te staan.',
+  unverified: 'Niet bevestigd: het bestand is misschien wel verwijderd, maar OneDrive kon dat niet bevestigen. Kijk in je OneDrive of in de prullenbak.',
   forbidden: 'Niet verwijderd: geen toestemming om te verwijderen.',
   throttled: 'Niet verwijderd: OneDrive was te druk. Probeer het later opnieuw.',
   offline: 'Niet verwijderd: geen internetverbinding.',

@@ -19,7 +19,7 @@ export function ConfirmDelete() {
   const done = new Map(live.outcomes.map((o) => [o.id, o]));
   const list = files.filter((f) => state.deck.decisions[f.id] === 'opruimen' && done.get(f.id)?.status !== 'confirmed');
   const [allowShared, setAllowShared] = useState<Set<string>>(new Set());
-  const [phase, setPhase] = useState<'review' | 'asking' | 'denied' | 'deleting' | 'done'>('review');
+  const [phase, setPhase] = useState<'review' | 'asking' | 'denied' | 'deleting' | 'done' | 'error'>('review');
   const [prog, setProg] = useState<[number, number]>([0, 0]);
   const [result, setResult] = useState<DeleteOutcome[]>([]);
   const head = useRef<HTMLHeadingElement>(null);
@@ -41,18 +41,38 @@ export function ConfirmDelete() {
 
   const go = async () => {
     setPhase('asking');
-    const w = await live.requestWrite();
-    if (w !== 'granted') {
-      setPhase('denied');
-      return;
+    try {
+      const w = await live.requestWrite();
+      if (w !== 'granted') {
+        setPhase('denied');
+        return;
+      }
+      setPhase('deleting');
+      setProg([0, included.length]);
+      const out = await live.remove(included.map((f) => f.id), allowShared, (d, t) => setProg([d, t]));
+      setResult(out);
+      setPhase('done');
+    } catch {
+      // Onverwachte fout (bijv. de lijst is niet meer geladen): niet vastlopen met grijze knoppen.
+      setPhase('error');
     }
-    setPhase('deleting');
-    setProg([0, included.length]);
-    const out = await live.remove(included.map((f) => f.id), allowShared, (d, t) => setProg([d, t]));
-    setResult(out);
-    setPhase('done');
     setTimeout(() => head.current?.focus(), 0);
   };
+
+  if (phase === 'error') {
+    return (
+      <Shell>
+        <section className="panel">
+          <h1 ref={head} tabIndex={-1}>Verwijderen lukte niet.</h1>
+          <p>Er ging iets mis voordat de app kon beginnen. Kijk voor de zekerheid in je OneDrive. Je kunt het opnieuw proberen of de bestanden zelf verwijderen met een lijstje.</p>
+          <div className="panel__cta">
+            <button type="button" className="btn btn--primary" onClick={() => setPhase('review')}>Opnieuw proberen</button>
+            <button type="button" className="btn btn--ghost" onClick={() => navigate('/opruimen')}>Zelf verwijderen in OneDrive</button>
+          </div>
+        </section>
+      </Shell>
+    );
+  }
 
   if (phase === 'done') {
     const ok = result.filter((r) => r.status === 'confirmed');
@@ -77,7 +97,7 @@ export function ConfirmDelete() {
               );
             })}
           </ul>
-          {failed.length > 0 && <p className="callout small">{failed.length} {failed.length === 1 ? 'bestand is' : 'bestanden zijn'} niet verwijderd en tellen niet mee. Je kunt ze zelf in OneDrive bekijken.</p>}
+          {failed.length > 0 && <p className="callout small">{failed.length} {failed.length === 1 ? 'bestand is' : 'bestanden zijn'} niet verwijderd of niet bevestigd, en tellen niet mee. Je kunt ze zelf in OneDrive bekijken.</p>}
           <p className="small">Per ongeluk weggegooid? Je vindt verwijderde bestanden terug in de <strong>prullenbak van OneDrive</strong>. Hoe lang ze daar blijven, hangt af van je account en je organisatie.</p>
           <div className="panel__cta">
             <button type="button" className="btn btn--primary btn--big" onClick={() => navigate('/plannen')}>Verder</button>
