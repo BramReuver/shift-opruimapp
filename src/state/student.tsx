@@ -89,20 +89,23 @@ const StudentCtx = createContext<Ctx | null>(null);
 
 /**
  * Demo: voortgang in localStorage ('flow'). Eigen OneDrive: alleen sessionStorage ('flow-live'),
- * en daarin alleen bestands-id's, nooit namen. App.tsx hermount deze provider bij een modus-wissel.
+ * en daarin alleen bestands-id's, nooit namen. Eigen map op de computer: alleen in het geheugen.
+ * App.tsx hermount deze provider bij een modus-wissel.
  */
 export function StudentProvider({ children }: { children: ReactNode }) {
   const live = useLive();
   const graph = live.mode === 'graph';
+  const isLocal = live.mode === 'local';
+  const real = graph || isLocal;
   const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const s = graph ? sload('flow-live', initial) : load('flow', initial);
+    const s = isLocal ? initial : graph ? sload('flow-live', initial) : load('flow', initial);
     return { ...s, deck: { ...emptyDeck(), ...s.deck } };
   });
   const [demoFiles, setDemoFiles] = useState<ClassifiedFile[]>([]);
-  const [demoLoading, setDemoLoading] = useState(!graph);
+  const [demoLoading, setDemoLoading] = useState(!real);
 
   useEffect(() => {
-    if (graph) return;
+    if (real) return;
     let alive = true;
     demoSource.listCandidates().then((f) => {
       if (!alive) return;
@@ -113,19 +116,23 @@ export function StudentProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [graph]);
+  }, [real]);
 
-  const liveFiles = useMemo(() => (graph ? classify(live.files) : []), [graph, live.files]);
-  const files = graph ? liveFiles : demoFiles;
-  const loading = graph ? live.phase !== 'ready' : demoLoading;
+  const liveFiles = useMemo(() => (real ? classify(live.files) : []), [real, live.files]);
+  const files = real ? liveFiles : demoFiles;
+  const loading = real ? live.phase !== 'ready' : demoLoading;
 
-  useEffect(() => (graph ? ssave('flow-live', state) : save('flow', state)), [state, graph]);
+  useEffect(() => {
+    if (isLocal) return;
+    if (graph) ssave('flow-live', state);
+    else save('flow', state);
+  }, [state, graph, isLocal]);
 
   const reset = useCallback(() => {
     if (graph) sclear('flow-live');
-    else clear('flow');
+    else if (!isLocal) clear('flow');
     dispatch({ type: 'reset' });
-  }, [graph]);
+  }, [graph, isLocal]);
 
   const value = useMemo(() => ({ state, dispatch, files, loading, reset }), [state, files, loading, reset]);
   return <StudentCtx.Provider value={value}>{children}</StudentCtx.Provider>;
