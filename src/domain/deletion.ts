@@ -1,0 +1,57 @@
+import type { CandidateFile, Decision, DeleteFailReason, DeleteOutcome } from './types';
+
+/**
+ * Drie soorten "verwijderd", strikt gescheiden:
+ * - gesimuleerd   : demo met voorbeeldbestanden (afvinken verandert niets echt)
+ * - zelf gemeld   : echte OneDrive, student vinkt af dat hij het zelf deed
+ * - bevestigd     : echte OneDrive, DELETE gaf 204 én een vervolg-GET gaf 404
+ * Een mislukte poging telt nergens mee.
+ */
+export interface DeletionLedger {
+  simulated: { n: number; bytes: number };
+  selfReported: { n: number; bytes: number };
+  confirmed: { n: number; bytes: number };
+  failed: number;
+  /** Op de opruimlijst gezet (Weg). */
+  planned: number;
+}
+
+export function ledger(
+  mode: 'demo' | 'graph',
+  files: readonly CandidateFile[],
+  decisions: Readonly<Record<string, Decision>>,
+  cleaned: Readonly<Record<string, true>>,
+  outcomes: readonly DeleteOutcome[],
+): DeletionLedger {
+  const out: DeletionLedger = { simulated: { n: 0, bytes: 0 }, selfReported: { n: 0, bytes: 0 }, confirmed: { n: 0, bytes: 0 }, failed: 0, planned: 0 };
+  const byId = new Map(outcomes.map((o) => [o.id, o]));
+  for (const f of files) {
+    if (decisions[f.id] !== 'opruimen') continue;
+    out.planned++;
+    const o = byId.get(f.id);
+    if (mode === 'graph' && o?.status === 'confirmed') {
+      out.confirmed.n++;
+      out.confirmed.bytes += o.bytes;
+    } else if (cleaned[f.id]) {
+      const bucket = mode === 'demo' ? out.simulated : out.selfReported;
+      bucket.n++;
+      bucket.bytes += f.sizeBytes;
+    } else if (mode === 'graph' && o?.status === 'failed') {
+      out.failed++;
+    }
+  }
+  return out;
+}
+
+export const FAIL_TEXT: Record<DeleteFailReason, string> = {
+  'not-found': 'Niet verwijderd: het bestand bestond al niet meer.',
+  changed: 'Niet verwijderd: het bestand is gewijzigd sinds het laden. Voor de zekerheid overgeslagen.',
+  'shared-not-allowed': 'Niet verwijderd: gedeeld bestand, niet apart aangevinkt.',
+  'not-in-scope': 'Niet verwijderd: niet in de geladen map.',
+  unverified: 'Niet bevestigd: het bestand lijkt er nog te staan.',
+  forbidden: 'Niet verwijderd: geen toestemming om te verwijderen.',
+  throttled: 'Niet verwijderd: OneDrive was te druk. Probeer het later opnieuw.',
+  offline: 'Niet verwijderd: geen internetverbinding.',
+  aborted: 'Niet verwijderd: gestopt.',
+  error: 'Niet verwijderd: onbekende fout.',
+};
