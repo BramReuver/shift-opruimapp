@@ -14,6 +14,10 @@ import { ResearchHome } from './pages/research/ResearchHome';
 import { SessionRunner } from './pages/research/SessionRunner';
 import { Dashboard } from './pages/research/Dashboard';
 import { Shell } from './components/Shell';
+import { LiveProvider, useLive } from './state/live';
+import { Connect } from './pages/student/Connect';
+import { ConfirmDelete } from './pages/student/ConfirmDelete';
+import type { ReactNode } from 'react';
 
 /** Studentflow: Start → Swipen → Samenvatting → OneDrive → Plannen → Klaar. */
 const TITLES: Record<string, string> = {
@@ -22,6 +26,8 @@ const TITLES: Record<string, string> = {
   '/swipen': 'Swipen',
   '/samenvatting': 'Samenvatting',
   '/opruimen': 'Verwijderen in OneDrive',
+  '/eigen-onedrive': 'Eigen OneDrive',
+  '/bevestigen': 'Bevestigen',
   '/plannen': 'Plannen',
   '/klaar': 'Klaar',
   '/melding': 'Melding (demo)',
@@ -46,7 +52,8 @@ export function App() {
   }
 
   return (
-    <StudentProvider>
+    <LiveProvider>
+      <StudentForMode>
       {(path === '/' || path === '/campagne') && <Start route={route} />}
       {path === '/swipen' && <Swipe />}
       {path === '/samenvatting' && <Summary />}
@@ -55,6 +62,8 @@ export function App() {
       {path === '/klaar' && <Thanks />}
       {path === '/melding' && <NotificationDemo />}
       {path === '/kanalen' && <Channels />}
+      {path === '/eigen-onedrive' && <Connect />}
+      {path === '/bevestigen' && <ConfirmDelete />}
       {!(path in TITLES) && (
         <Shell>
           <section className="panel">
@@ -63,6 +72,13 @@ export function App() {
           </section>
         </Shell>
       )}
-    </StudentProvider>
+      </StudentForMode>
+    </LiveProvider>
   );
+}
+
+/** Wisselen tussen demo en eigen OneDrive = een verse studentstaat (andere opslag, andere bestanden). */
+function StudentForMode({ children }: { children: ReactNode }) {
+  const { mode } = useLive();
+  return <StudentProvider key={mode}>{children}</StudentProvider>;
 }

@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { ClassifiedFile, Decision } from '../domain/types';
 import { classify } from '../domain/classify';
 import { clear as clearDeck, decide, emptyDeck, undo, type DeckState } from '../domain/deck';
-import { activeSource } from '../services/fileSource';
-import { clear, load, save } from '../services/storage';
+import { demoSource } from '../services/fileSource';
+import { clear, load, save, sclear, sload, ssave } from '../services/storage';
+import { useLive } from './live';
 import type { ChannelId, MomentId } from '../config/campaign';
 
 /** Staat van de studentflow: Start → Swipen → Samenvatting → OneDrive → Plannen → Klaar. */
@@ -86,33 +87,45 @@ interface Ctx {
 
 const StudentCtx = createContext<Ctx | null>(null);
 
+/**
+ * Demo: voortgang in localStorage ('flow'). Eigen OneDrive: alleen sessionStorage ('flow-live'),
+ * en daarin alleen bestands-id's, nooit namen. App.tsx hermount deze provider bij een modus-wissel.
+ */
 export function StudentProvider({ children }: { children: ReactNode }) {
+  const live = useLive();
+  const graph = live.mode === 'graph';
   const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const s = load('flow', initial);
+    const s = graph ? sload('flow-live', initial) : load('flow', initial);
     return { ...s, deck: { ...emptyDeck(), ...s.deck } };
   });
-  const [files, setFiles] = useState<ClassifiedFile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [demoFiles, setDemoFiles] = useState<ClassifiedFile[]>([]);
+  const [demoLoading, setDemoLoading] = useState(!graph);
 
   useEffect(() => {
+    if (graph) return;
     let alive = true;
-    activeSource.listCandidates().then((f) => {
+    demoSource.listCandidates().then((f) => {
       if (!alive) return;
       // Stapelvolgorde: van licht (losse rommel) naar zwaar (even nadenken).
-      setFiles(classify(f));
-      setLoading(false);
+      setDemoFiles(classify(f));
+      setDemoLoading(false);
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [graph]);
 
-  useEffect(() => save('flow', state), [state]);
+  const liveFiles = useMemo(() => (graph ? classify(live.files) : []), [graph, live.files]);
+  const files = graph ? liveFiles : demoFiles;
+  const loading = graph ? live.phase !== 'ready' : demoLoading;
+
+  useEffect(() => (graph ? ssave('flow-live', state) : save('flow', state)), [state, graph]);
 
   const reset = useCallback(() => {
-    clear('flow');
+    if (graph) sclear('flow-live');
+    else clear('flow');
     dispatch({ type: 'reset' });
-  }, []);
+  }, [graph]);
 
   const value = useMemo(() => ({ state, dispatch, files, loading, reset }), [state, files, loading, reset]);
   return <StudentCtx.Provider value={value}>{children}</StudentCtx.Provider>;

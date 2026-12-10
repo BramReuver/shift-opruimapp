@@ -5,14 +5,19 @@ import { useStudent } from '../../state/student';
 import { navigate } from '../../router';
 import { formatBytes } from '../../domain/format';
 import { CAMPAIGN } from '../../config/campaign';
+import { useLive } from '../../state/live';
 
 /**
- * Scherm 4 — de student verwijdert zelf in OneDrive. Deze app verwijdert niets:
- * de Microsoft Graph-koppeling staat uit (CAMPAIGN.graphDeleteEnabled, services/graphSource.ts).
+ * Scherm 4 — de student verwijdert zelf in OneDrive en vinkt af.
+ * Demo: afvinken = gesimuleerd. Eigen OneDrive: afvinken = zelf gemeld (de app controleert het niet).
+ * Echt verwijderen door de app kan alleen via het bevestigingsscherm (#/bevestigen).
  */
 export function Cleanup() {
   const { files, state, dispatch } = useStudent();
-  const list = files.filter((f) => state.deck.decisions[f.id] === 'opruimen');
+  const live = useLive();
+  const graph = live.mode === 'graph';
+  const confirmed = new Set(live.outcomes.filter((o) => o.status === 'confirmed').map((o) => o.id));
+  const list = files.filter((f) => state.deck.decisions[f.id] === 'opruimen' && !(graph && confirmed.has(f.id)));
   const done = list.filter((f) => state.cleaned[f.id]);
   const doneBytes = done.reduce((t, f) => t + f.sizeBytes, 0);
   const [copied, setCopied] = useState<string | null>(null);
@@ -59,7 +64,7 @@ export function Cleanup() {
         </div>
 
         <div className="progress" aria-live="polite">
-          <p><strong>Echt opgeruimd: <span className="num">{done.length} van {list.length}</span></strong>{doneBytes > 0 && <span className="muted"> · {formatBytes(doneBytes)}</span>}</p>
+          <p><strong>Echt opgeruimd: <span className="num">{done.length} van {list.length}</span></strong> <span className="tag">{graph ? 'zelf gemeld' : 'gesimuleerd'}</span>{doneBytes > 0 && <span className="muted"> · {formatBytes(doneBytes)}</span>}</p>
           <div className="progress__bar" aria-hidden="true"><span style={{ transform: `scaleX(${done.length / list.length})` }} /></div>
         </div>
 
@@ -85,8 +90,12 @@ export function Cleanup() {
         </ul>
         {copied === 'fout' && <p className="small err" role="alert">Kopiëren lukt niet in deze browser. Selecteer de naam handmatig.</p>}
 
-        <p className="callout small">Per ongeluk verwijderd? Het staat nog {CAMPAIGN.recycleBinDays} dagen in je OneDrive-prullenbak.</p>
-        <p className="small muted">Demo: deze app verwijdert zelf niets en leest je OneDrive niet uit. Je vinkjes blijven alleen op dit apparaat.</p>
+        <p className="callout small">Per ongeluk verwijderd? Je vindt het terug in de prullenbak van OneDrive. Hoe lang het daar blijft, hangt af van je account en je organisatie.</p>
+        {graph ? (
+          <p className="small muted">Je vinkjes zijn <strong>zelf gemeld</strong>: de app controleert ze niet. Ze blijven alleen in dit tabblad.{!live.writeDenied && <> Liever dat de app het doet? <a href="#/bevestigen">Verplaats naar prullenbak</a>.</>}</p>
+        ) : (
+          <p className="small muted">Demo: deze app verwijdert zelf niets en leest je OneDrive niet uit. Afvinken is hier <strong>gesimuleerd</strong>. Je vinkjes blijven alleen op dit apparaat.</p>
+        )}
 
         <div className="panel__cta">
           <button className="btn btn--primary btn--big" onClick={() => navigate('/plannen')}>

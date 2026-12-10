@@ -6,6 +6,8 @@ import { NOTICES, VARIANTS, DEFAULT_WEIGHTS, LIKERT } from '../../research/confi
 import { isDropout, median, noticeStats, sessionRows, timeToFirstAction, variantStats } from '../../research/metrics';
 import { downloadText, toCsv } from '../../services/download';
 import type { Origin } from '../../research/types';
+import { loadLiveLogs } from '../../research/liveLog';
+import { formatBytes } from '../../domain/format';
 
 const f1 = (x: number | null, suffix = '') => (x === null ? '—' : `${x.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}${suffix}`);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
@@ -110,6 +112,8 @@ export function Dashboard({ route }: { route: Route }) {
             <p className="small muted">Aantallen zijn gemiddelden per deelnemer (15 voorbeeldbestanden). Schalen 1–{LIKERT}. Lage n? Lees als indicatie, niet als bewijs.</p>
           </section>
 
+          {origin === 'real' && <LiveRuns />}
+
           <section className="dsec" aria-labelledby="not-h">
             <div className="dsec__h">
               <h2 id="not-h">Prototype B — de vier meldingen</h2>
@@ -158,5 +162,24 @@ function Bar({ v, max }: { v: number | null; max: number }) {
       <span className="dbar__track" aria-hidden="true"><span style={{ width: `${(v / max) * 100}%` }} /></span>
       <span className="num">{f1(v)}</span>
     </span>
+  );
+}
+
+/** Echte-OneDrive-runs op dit apparaat: alleen aantallen, groottes en tijden (zie research/liveLog.ts). */
+function LiveRuns() {
+  const runs = loadLiveLogs();
+  if (!runs.length) return null;
+  const sum = (k: 'confirmedN' | 'confirmedBytes' | 'selfReportedN' | 'failedN' | 'weg') => runs.reduce((t, r) => t + r[k], 0);
+  const swipe = median(runs.map((r) => r.swipeSec).filter((x): x is number => x !== null));
+  return (
+    <section className="dsec" aria-labelledby="live-h">
+      <h2 id="live-h">Eigen OneDrive — runs op dit apparaat</h2>
+      <p>
+        Runs: <strong>{runs.length}</strong> ({runs.filter((r) => r.scope === 'testmap').length} testmap) · Weg gekozen: <strong>{sum('weg')}</strong> ·
+        Technisch bevestigd: <strong>{sum('confirmedN')}</strong> ({formatBytes(sum('confirmedBytes'))}) · Zelf gemeld: <strong>{sum('selfReportedN')}</strong> ·
+        Mislukt: <strong>{sum('failedN')}</strong> · Mediane swipetijd: <strong>{f1(swipe, ' s')}</strong>
+      </p>
+      <p className="small muted">Zonder bestandsnamen, mappen of id's. Alleen lokaal opgeslagen.</p>
+    </section>
   );
 }

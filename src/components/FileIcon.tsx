@@ -33,7 +33,7 @@ export function FileIcon({ ext, size = 56 }: { ext: string; size?: number }) {
           {GLYPH[k]}
         </g>
       </svg>
-      <span className="ficon__ext">{ext.slice(0, 4)}</span>
+      {size >= 36 && <span className="ficon__ext">{ext.slice(0, 4)}</span>}
     </span>
   );
 }

@@ -4,7 +4,10 @@ import { FileIcon } from './FileIcon';
 
 /** Eén bestand op één kaart: alleen wat je nodig hebt om te beslissen. */
 export function FileCard({ file }: { file: CandidateFile }) {
-  const shared = file.sharedWith > 0 ? file.sharedNames?.join(', ') ?? `${file.sharedWith} personen` : 'Niemand';
+  const shared = file.sharedWith > 0
+    ? file.sharedNames?.join(', ') ?? (file.sharedCountKnown === false ? 'Gedeeld met anderen' : `${file.sharedWith} ${file.sharedWith === 1 ? 'persoon' : 'personen'}`)
+    : 'Niemand';
+  const modified = file.lastUsedKind === 'modified';
   return (
     <article className="fcard" aria-label={`${file.name}, ${typeLabel(file.ext)}`}>
       <div className="fcard__head">
@@ -16,7 +19,7 @@ export function FileCard({ file }: { file: CandidateFile }) {
       </div>
       <dl className="fcard__meta">
         <div>
-          <dt>Laatst geopend</dt>
+          <dt>{modified ? 'Laatst gewijzigd' : 'Laatst geopend'}</dt>
           <dd>{relativeAgo(file.lastUsed)}</dd>
         </div>
         <div>

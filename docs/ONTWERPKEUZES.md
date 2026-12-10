@@ -24,7 +24,16 @@ Waarom zo: de vorige versie had een inzichtscherm, vier versnellingen met tussen
 - **Haptiek** (`navigator.vibrate`) een korte tik als een richting "vastklikt" en bij de keuze. Waar de browser het niet ondersteunt (o.a. iOS Safari) gebeurt er niets.
 - **Ongedaan maken** als knop en met Z of Backspace.
 - **Eerlijke teller** bovenaan: "7 van 15" en het aantal MB dat op Weg staat. Het MB-getal is de optelsom van de voorbeeldbestanden, niet afgerond naar boven. Een energie-equivalent staat er alleen als placeholder **[x] kWh (bron volgt)**, zolang er geen onderbouwde bron is.
-- **Swipen is niet verwijderen.** Weg betekent "op je opruimlijst". Verwijderen doet de student zelf in OneDrive; de app vinkt alleen af wat de student zegt te hebben gedaan ("Echt opgeruimd"). De 93 dagen in de OneDrive-prullenbak worden genoemd om het risico laag te laten voelen.
+- **Swipen is niet verwijderen.** Weg betekent "op je opruimlijst". In de demo verwijdert de student zelf in OneDrive en vinkt af ("Echt opgeruimd", gesimuleerd). Met een eigen OneDrive kan de app verplaatsen naar de prullenbak, maar alleen na een apart bevestigingsscherm. De app noemt geen bewaartermijn van de prullenbak: die verschilt per account en organisatie.
+
+## Eigen OneDrive: veiligheid als ontwerpkeuze
+- **Demo blijft de standaard.** "Gebruik mijn eigen OneDrive" is een tweede, rustigere knop op het startscherm.
+- **Testmap standaard aan.** De hele OneDrive vraagt een bewuste keuze met een waarschuwing in magenta.
+- **Rechten uitleggen vóór het inloggen**, in gewone taal, en schrijfrechten pas vragen bij het verwijderen.
+- **Bovenbalk zegt altijd waar je bent**: "Voorbeeldgegevens" of "Echte OneDrive, testmap SHIFT-test". Nooit door elkaar.
+- **Bevestigingsscherm** met de volledige lijst (naam, map, grootte, laatst gewijzigd, gedeeld). De knop "Verplaats naar prullenbak" is magenta (de Weg-kleur) en heeft geen standaardfocus. Gedeelde bestanden staan uit tot je ze apart aanvinkt.
+- **Resultaat per bestand**, en alleen technisch bevestigde MB tellen als vrijgemaakt.
+- **Eerlijke labels**: "Laatst gewijzigd" als Graph geen openingsdatum geeft.
 
 ## Gedragsprincipes
 | Principe | Waar |
