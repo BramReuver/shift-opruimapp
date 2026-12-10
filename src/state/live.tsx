@@ -5,13 +5,18 @@ import { AuthError, getAuth, restoreAccount, type Account } from '../services/gr
 import { GraphClient, GraphError } from '../services/graph/client';
 import { GraphFileSource, listRootFolders, type FolderInfo } from '../services/graphSource';
 import { sclear, sload, ssave, wipeStudentData } from '../services/storage';
+import { canDeleteHere, deleteLocalFiles, requestLocalWrite, type LocalLoad } from '../services/localSource';
 
 /**
  * Staat van de modus "Gebruik mijn eigen OneDrive".
  * - Bestandsnamen, paden en inhoud staan alleen in het geheugen van dit tabblad.
  * - In sessionStorage staan alleen: modus, gekozen map (id + naam), limiet en verwijderuitkomsten (id, status, bytes).
  * - Demo blijft de standaard: zonder client-id bestaat deze modus niet.
+ *
+ * Daarnaast de modus "Kies een map op je computer" ('local'): werkt zonder Microsoft en zonder instellingen.
+ * Die staat helemaal in het geheugen van het tabblad; na herladen ben je terug in de demo.
  */
+export type Mode = 'demo' | 'graph' | 'local';
 export type Scope = { kind: 'folder'; id: string; name: string } | { kind: 'all' };
 
 interface Persist {
@@ -28,7 +33,11 @@ export type LivePhase = 'idle' | 'restoring' | 'signing-in' | 'loading' | 'ready
 
 export interface LiveCtx {
   configured: boolean;
-  mode: 'demo' | 'graph';
+  mode: Mode;
+  /** Naam van de gekozen map op de computer (modus 'local'). */
+  localName: string | null;
+  /** true als de app in deze browser zelf bestanden van de computer kan verwijderen. */
+  localCanDelete: boolean;
   account: Account | null;
   scope: Scope | null;
   limit: number;
@@ -51,6 +60,8 @@ export interface LiveCtx {
   requestWrite(): Promise<'granted' | 'denied' | 'error'>;
   remove(ids: string[], allowShared: ReadonlySet<string>, onProgress?: (d: number, t: number) => void): Promise<DeleteOutcome[]>;
   useDemo(): void;
+  /** Start de modus 'local' met een geladen map. */
+  openLocal(l: LocalLoad): void;
   disconnect(): Promise<void>;
   wipe(): Promise<void>;
 }
@@ -97,6 +108,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<LiveCtx['progress']>(null);
   const source = useRef<GraphFileSource | null>(null);
   const ctrl = useRef<AbortController | null>(null);
+  const [local, setLocal] = useState<LocalLoad | null>(null);
+  const [localOutcomes, setLocalOutcomes] = useState<DeleteOutcome[]>([]);
+  const [localDenied, setLocalDenied] = useState(false);
 
   useEffect(() => {
     if (!configured) return;
@@ -156,10 +170,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     if (configured) restoreAccount().then((a) => a && setAccount(a)).catch(() => {});
   }, [configured]);
 
-  const value = useMemo<LiveCtx>(
-    () => ({
+  const value = useMemo<LiveCtx>(() => {
+    if (local) return localValue();
+    return {
       configured,
       mode: configured ? p.mode : 'demo',
+      localName: null,
+      localCanDelete: false,
       account,
       scope: p.scope,
       limit: p.limit,
@@ -228,11 +245,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       },
       useDemo() {
         ctrl.current?.abort();
+        setLocal(null);
         setFiles([]);
         setErr(null);
         setPhase('idle');
         setP((x) => ({ ...x, mode: 'demo' }));
       },
+      openLocal,
       async disconnect() {
         ctrl.current?.abort();
         try {
@@ -263,9 +282,84 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         setPhase('idle');
         setP({ ...INITIAL });
       },
-    }),
-    [configured, p, account, phase, err, files, info, progress, load, fail, client],
-  );
+    };
+
+    function openLocal(l: LocalLoad) {
+      ctrl.current?.abort();
+      setErr(null);
+      setLocalOutcomes([]);
+      setLocalDenied(false);
+      setP((x) => ({ ...x, mode: 'demo' }));
+      setLocal(l);
+    }
+
+    /** De modus 'local': zelfde vorm, andere bron. Inloggen en OneDrive-mappen bestaan hier niet. */
+    function localValue(): LiveCtx {
+      const l = local!;
+      const leave = () => {
+        ctrl.current?.abort();
+        setLocal(null);
+        setLocalOutcomes([]);
+        setErr(null);
+      };
+      return {
+        configured,
+        mode: 'local',
+        localName: l.name,
+        localCanDelete: Boolean(l.root) && canDeleteHere(),
+        account: null,
+        scope: null,
+        limit: l.files.length,
+        phase: 'ready',
+        error: err?.text ?? null,
+        errorKind: err?.kind ?? null,
+        files: l.files,
+        truncated: l.truncated,
+        skippedRemote: 0,
+        progress: null,
+        outcomes: localOutcomes,
+        writeDenied: localDenied,
+        signIn: async () => false,
+        folders: async () => [],
+        setScope() {},
+        setLimit() {},
+        load: async () => true,
+        abort() {
+          ctrl.current?.abort();
+        },
+        async requestWrite() {
+          setErr(null);
+          if (await requestLocalWrite(l.root)) {
+            setLocalDenied(false);
+            return 'granted';
+          }
+          setLocalDenied(true);
+          setErr({ kind: 'consent-denied', text: 'Je browser kreeg geen toestemming om in deze map te verwijderen.' });
+          return 'denied';
+        },
+        async remove(ids, _allowShared, onProgress) {
+          const c = new AbortController();
+          ctrl.current = c;
+          const out = await deleteLocalFiles(l.known, ids, { confirmed: true, signal: c.signal, onProgress });
+          setLocalOutcomes((prev) => {
+            const m = new Map(prev.map((o) => [o.id, o]));
+            for (const o of out) if (m.get(o.id)?.status !== 'confirmed') m.set(o.id, o);
+            return [...m.values()];
+          });
+          return out;
+        },
+        useDemo: leave,
+        openLocal,
+        async disconnect() {
+          leave();
+        },
+        async wipe() {
+          leave();
+          wipeStudentData();
+        },
+      };
+    }
+  }, [configured, p, account, phase, err, files, info, progress, load, fail, client, local, localOutcomes, localDenied]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -277,8 +371,9 @@ export function useLive() {
 }
 
 /** Labels voor de bovenbalk: nooit 'voorbeeldgegevens' bij echte bestanden en andersom. */
-export function sourceBadge(mode: 'demo' | 'graph', scope: Scope | null): string {
+export function sourceBadge(mode: Mode, scope: Scope | null, localName?: string | null): string {
   if (mode === 'demo') return 'Voorbeeldgegevens';
+  if (mode === 'local') return localName ? `Eigen map: ${localName}` : 'Eigen bestanden';
   if (!scope) return 'Echte OneDrive';
   return scope.kind === 'all' ? 'Echte OneDrive, hele OneDrive' : `Echte OneDrive, testmap ${scope.name}`;
 }

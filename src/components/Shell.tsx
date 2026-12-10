@@ -9,6 +9,7 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
   const live = useLive();
   const [open, setOpen] = useState(false);
   const graph = live.mode === 'graph';
+  const isLocal = live.mode === 'local';
   return (
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
@@ -20,7 +21,12 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
             <SaxionText />
             <span className="top__product">Opruimen</span>
           </a>
-          {graph ? (
+          {isLocal ? (
+            <button className="tag tag--live" onClick={() => setOpen(true)} aria-haspopup="dialog" title="Je werkt met echte bestanden van je computer. Klik voor meer.">
+              <span className="tag__dot" aria-hidden="true" />
+              {sourceBadge('local', null, live.localName)}
+            </button>
+          ) : graph ? (
             <button className="tag tag--live" onClick={() => setOpen(true)} aria-haspopup="dialog" title="Je werkt met je echte OneDrive. Klik voor je verbinding.">
               <span className="tag__dot" aria-hidden="true" />
               {sourceBadge('graph', live.scope)}
@@ -36,9 +42,24 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
       <footer className="foot">
         <Disclaimer />
       </footer>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Je verbinding met OneDrive">
-        <ConnectionPanel onDone={() => setOpen(false)} />
+      <Dialog open={open} onClose={() => setOpen(false)} title={isLocal ? 'Je eigen map' : 'Je verbinding met OneDrive'}>
+        {isLocal ? <LocalPanel onDone={() => setOpen(false)} /> : <ConnectionPanel onDone={() => setOpen(false)} />}
       </Dialog>
+    </div>
+  );
+}
+
+/** Eigen map: wat de app ziet, en stoppen. */
+function LocalPanel({ onDone }: { onDone: () => void }) {
+  const live = useLive();
+  return (
+    <div className="conn">
+      <p>Map: <strong>{live.localName || 'gekozen bestanden'}</strong> · {live.files.length} bestanden</p>
+      <p className="small muted">De app kent alleen naam, grootte, map en datum, en alleen in dit tabblad. Er is niets geüpload.{live.localCanDelete ? ' Verwijderen gebeurt alleen na jouw bevestiging.' : ' In deze browser verwijdert de app niets.'}</p>
+      <div className="dialog__actions">
+        <button className="btn" onClick={() => { onDone(); navigate('/eigen-map'); }}>Andere map kiezen</button>
+        <button className="btn btn--ghost" onClick={() => { live.useDemo(); onDone(); navigate('/'); }}>Stoppen, terug naar de demo</button>
+      </div>
     </div>
   );
 }

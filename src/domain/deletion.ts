@@ -3,8 +3,8 @@ import type { CandidateFile, Decision, DeleteFailReason, DeleteOutcome } from '.
 /**
  * Drie soorten "verwijderd", strikt gescheiden:
  * - gesimuleerd   : demo met voorbeeldbestanden (afvinken verandert niets echt)
- * - zelf gemeld   : echte OneDrive, student vinkt af dat hij het zelf deed
- * - bevestigd     : echte OneDrive, DELETE gaf 204 én een vervolg-GET gaf 404
+ * - zelf gemeld   : echte bestanden (OneDrive of eigen map), student vinkt af dat hij het zelf deed
+ * - bevestigd     : echte OneDrive (DELETE 204 én vervolg-GET 404) of eigen map (bestand daarna niet meer gevonden)
  * Een mislukte poging telt nergens mee.
  */
 export interface DeletionLedger {
@@ -17,7 +17,7 @@ export interface DeletionLedger {
 }
 
 export function ledger(
-  mode: 'demo' | 'graph',
+  mode: 'demo' | 'graph' | 'local',
   files: readonly CandidateFile[],
   decisions: Readonly<Record<string, Decision>>,
   cleaned: Readonly<Record<string, true>>,
@@ -27,7 +27,7 @@ export function ledger(
   out.planned = Object.values(decisions).filter((d) => d === 'opruimen').length;
   // Bevestigd telt vanuit de uitkomsten zelf: na herladen staan die bestanden niet meer in de lijst.
   const confirmed = new Set<string>();
-  if (mode === 'graph') {
+  if (mode !== 'demo') {
     for (const o of outcomes) {
       if (o.status !== 'confirmed' || decisions[o.id] !== 'opruimen' || confirmed.has(o.id)) continue;
       confirmed.add(o.id);
@@ -42,7 +42,7 @@ export function ledger(
       const bucket = mode === 'demo' ? out.simulated : out.selfReported;
       bucket.n++;
       bucket.bytes += f.sizeBytes;
-    } else if (mode === 'graph' && byId.get(f.id)?.status === 'failed') {
+    } else if (mode !== 'demo' && byId.get(f.id)?.status === 'failed') {
       out.failed++;
     }
   }
@@ -61,3 +61,12 @@ export const FAIL_TEXT: Record<DeleteFailReason, string> = {
   aborted: 'Niet verwijderd: gestopt.',
   error: 'Niet verwijderd: onbekende fout.',
 };
+
+/** Eigen map op de computer: andere uitleg waar die OneDrive noemt. */
+export const LOCAL_FAIL_TEXT: Partial<Record<DeleteFailReason, string>> = {
+  'not-in-scope': 'Niet verwijderd: niet in de gekozen map.',
+  unverified: 'Niet bevestigd: het bestand is misschien wel verwijderd, maar de app kon dat niet controleren. Kijk zelf in de map.',
+  forbidden: 'Niet verwijderd: je browser kreeg geen toestemming om in deze map te verwijderen.',
+};
+
+export const failText = (reason: DeleteFailReason, local: boolean) => (local && LOCAL_FAIL_TEXT[reason]) || FAIL_TEXT[reason];

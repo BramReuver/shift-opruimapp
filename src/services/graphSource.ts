@@ -13,6 +13,7 @@
  */
 import type { CandidateFile, DeleteFailReason, DeleteOutcome } from '../domain/types';
 import { GraphClient, GraphError } from './graph/client';
+import { originFor } from '../domain/origin';
 import { READ_SCOPES, WRITE_SCOPES } from './graph/config';
 import type { FileSource, ListOptions, RemoveOptions } from './fileSource';
 
@@ -45,19 +46,8 @@ export const childrenPath = (folderId: string) =>
 
 /** Zet een Graph driveItem om naar het interne model. Puur en getest. */
 export function mapDriveItem(item: DriveItem, folderPath: string[], parentShared = false): CandidateFile {
-  const lower = folderPath.join('/').toLowerCase();
   const shared = Boolean(item.shared) || parentShared;
-  const origin: CandidateFile['origin'] = lower.includes('download')
-    ? 'downloads'
-    : lower.includes('schermafbeelding') || lower.includes('screenshot')
-      ? 'screenshots'
-      : lower.includes('bureaublad') || lower.includes('desktop')
-        ? 'desktop'
-        : shared
-          ? 'shared-project'
-          : lower.includes('afbeelding') || lower.includes('picture')
-            ? 'pictures'
-            : 'documents';
+  const origin = originFor(folderPath, shared);
   const accessed = item.fileSystemInfo?.lastAccessedDateTime;
   const modified = item.lastModifiedDateTime ?? item.fileSystemInfo?.lastModifiedDateTime ?? null;
   const name = item.name;
