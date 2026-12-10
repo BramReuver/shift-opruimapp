@@ -28,6 +28,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # GitHub → Settings → Secrets and variables → Actions → tab "Variables".
+          # Geen secrets nodig: het client-id is niet geheim. Leeg = alleen de demo.
+          VITE_MSAL_CLIENT_ID: ${{ vars.VITE_MSAL_CLIENT_ID }}
+          VITE_MSAL_AUTHORITY: ${{ vars.VITE_MSAL_AUTHORITY }}
+          VITE_MSAL_REDIRECT_URI: ${{ vars.VITE_MSAL_REDIRECT_URI }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
