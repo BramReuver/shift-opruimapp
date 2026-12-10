@@ -24,19 +24,25 @@ export function ledger(
   outcomes: readonly DeleteOutcome[],
 ): DeletionLedger {
   const out: DeletionLedger = { simulated: { n: 0, bytes: 0 }, selfReported: { n: 0, bytes: 0 }, confirmed: { n: 0, bytes: 0 }, failed: 0, planned: 0 };
-  const byId = new Map(outcomes.map((o) => [o.id, o]));
-  for (const f of files) {
-    if (decisions[f.id] !== 'opruimen') continue;
-    out.planned++;
-    const o = byId.get(f.id);
-    if (mode === 'graph' && o?.status === 'confirmed') {
+  out.planned = Object.values(decisions).filter((d) => d === 'opruimen').length;
+  // Bevestigd telt vanuit de uitkomsten zelf: na herladen staan die bestanden niet meer in de lijst.
+  const confirmed = new Set<string>();
+  if (mode === 'graph') {
+    for (const o of outcomes) {
+      if (o.status !== 'confirmed' || decisions[o.id] !== 'opruimen' || confirmed.has(o.id)) continue;
+      confirmed.add(o.id);
       out.confirmed.n++;
       out.confirmed.bytes += o.bytes;
-    } else if (cleaned[f.id]) {
+    }
+  }
+  const byId = new Map(outcomes.map((o) => [o.id, o]));
+  for (const f of files) {
+    if (decisions[f.id] !== 'opruimen' || confirmed.has(f.id)) continue;
+    if (cleaned[f.id]) {
       const bucket = mode === 'demo' ? out.simulated : out.selfReported;
       bucket.n++;
       bucket.bytes += f.sizeBytes;
-    } else if (mode === 'graph' && o?.status === 'failed') {
+    } else if (mode === 'graph' && byId.get(f.id)?.status === 'failed') {
       out.failed++;
     }
   }

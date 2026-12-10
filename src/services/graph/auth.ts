@@ -177,7 +177,8 @@ class FakeAuth implements AuthClient {
 let instance: AuthClient | null = null;
 export function getAuth(): AuthClient {
   if (!LIVE.clientId) throw new AuthError('not-configured');
-  instance ??= LIVE.fakeAuth ? new FakeAuth() : new MsalAuth();
+  // Directe import.meta.env-vergelijking: in een gewone build valt FakeAuth er helemaal uit.
+  instance ??= import.meta.env.VITE_AUTH_MODE === 'fake' && LIVE.fakeAuth ? new FakeAuth() : new MsalAuth();
   return instance;
 }
 

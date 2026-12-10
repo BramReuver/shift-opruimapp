@@ -99,7 +99,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const ctrl = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (configured) ssave('live', p);
+    if (!configured) return;
+    // Lege standaardstaat niet opslaan: na "Wis mijn gegevens" blijft er dan echt niets staan.
+    if (p.mode === 'demo' && !p.scope && !p.outcomes.length && !p.writeDenied) sclear('live');
+    else ssave('live', p);
   }, [p, configured]);
 
   const client = useCallback(() => new GraphClient(getAuth(), LIVE.graphBase), []);
@@ -185,7 +188,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         return listRootFolders(client());
       },
       setScope(s) {
-        setP((x) => ({ ...x, scope: s }));
+        // Andere map = nieuwe ronde: oude verwijderuitkomsten horen daar niet bij.
+        setP((x) => ({ ...x, scope: s, outcomes: JSON.stringify(x.scope) === JSON.stringify(s) ? x.outcomes : [] }));
       },
       setLimit(n) {
         setP((x) => ({ ...x, limit: Math.max(1, Math.min(LIVE.maxLimit, Math.round(n) || LIVE.defaultLimit)) }));

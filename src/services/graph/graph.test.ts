@@ -278,6 +278,12 @@ describe('drie soorten verwijdering', () => {
     expect(L).toEqual({ simulated: { n: 0, bytes: 0 }, selfReported: { n: 1, bytes: 200 }, confirmed: { n: 1, bytes: 100 }, failed: 1, planned: 3 });
   });
 
+  it('bevestigd blijft geteld als het bestand na herladen niet meer in de lijst staat', () => {
+    const L = ledger('graph', files.slice(1), decisions, {}, [{ id: 'a', status: 'confirmed', bytes: 100 }]);
+    expect(L.confirmed).toEqual({ n: 1, bytes: 100 });
+    expect(L.planned).toBe(3);
+  });
+
   it('demo: afvinken is gesimuleerd, nooit bevestigd', () => {
     const L = ledger('demo', files, decisions, { a: true }, [{ id: 'b', status: 'confirmed', bytes: 200 }]);
     expect(L.simulated).toEqual({ n: 1, bytes: 100 });
