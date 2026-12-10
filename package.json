@@ -9,7 +9,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "node scripts/e2e.cjs",
-    "icons": "node scripts/make-icons.cjs"
+    "icons": "node scripts/make-icons.cjs",
+    "e2e:build-live": "VITE_MSAL_CLIENT_ID=e2e-nep VITE_AUTH_MODE=fake VITE_GRAPH_BASE=http://localhost:4174/v1.0 vite build --outDir dist-e2e --emptyOutDir",
+    "fake-graph": "node scripts/fake-graph.cjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

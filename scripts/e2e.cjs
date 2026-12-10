@@ -1,8 +1,11 @@
-/* End-to-end test van de studentflow (swipen) + de onderzoeksomgeving.
-   Gebruik: npm run build && npx vite preview --port 4173 &   node scripts/e2e.cjs
+/* End-to-end test van de studentflow (swipen), de onderzoeksomgeving en de modus "Eigen OneDrive".
+   Gebruik: npm run build && npm run e2e:build-live && (npx vite preview --port 4173 &) && node scripts/e2e.cjs
+   - De gewone build heeft geen client-id: de demo moet dan ongewijzigd werken.
+   - dist-e2e/ is gebouwd met nep-inloggen en een nep-Graph op localhost (scripts/fake-graph.cjs).
    Screenshots komen in test-results/ (SHOTS=docs/screenshots om de docs bij te werken). */
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs');
+const { liveJourney, withLive } = require('./e2e-live.cjs');
 const path = require('node:path');
 
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -45,6 +48,9 @@ async function journey(browser, name, ctxOpts) {
   // 1 — Start (via een campagnekanaal)
   await page.goto(BASE + '#/?bron=narrowcasting');
   await page.getByText('Duurt ongeveer 3 minuten').waitFor();
+  // Zonder client-id: eigen OneDrive uitgeschakeld, met uitleg; de demo werkt gewoon.
+  assert(await page.getByRole('button', { name: 'Gebruik mijn eigen OneDrive' }).isDisabled(), 'eigen OneDrive uit zonder client-id');
+  assert(await page.getByText(/niet ingesteld \(geen client-id\)/).isVisible(), 'uitleg zonder client-id');
   await page.waitForTimeout(700);
   await shot('01-start');
   assert(await page.getByText('Studentenprototype SHIFT, geen officiële Saxion-app.').isVisible(), 'disclaimer op start');
@@ -334,6 +340,25 @@ async function research(browser, name, ctxOpts) {
         console.log(`✗ ${n} ${label}: ${e.message.split('\n').slice(0, 6).join(' ⏎ ')}`);
       }
     }
+  }
+  // Eigen OneDrive tegen de nep-Graph
+  try {
+    await withLive(async () => {
+      for (const [n, o] of runs) {
+        try {
+          const errs = await liveJourney(browser, n, o, OUT);
+          console.log(`✓ ${n} eigen-onedrive${errs.length ? `  (console: ${errs.join(' | ')})` : ''}`);
+          if (errs.length) fail = true;
+        } catch (e) {
+          fail = true;
+          for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(OUT, `FAIL-${n}-eigen-onedrive.png`) }).catch(() => {});
+          console.log(`✗ ${n} eigen-onedrive: ${e.message.split('\n').slice(0, 6).join(' ⏎ ')}`);
+        }
+      }
+    });
+  } catch (e) {
+    fail = true;
+    console.log(`✗ eigen-onedrive: ${e.message}`);
   }
   await browser.close();
   process.exit(fail ? 1 : 0);
