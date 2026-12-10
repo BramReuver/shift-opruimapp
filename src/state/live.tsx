@@ -1,0 +1,280 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { CandidateFile, DeleteOutcome } from '../domain/types';
+import { LIVE, WRITE_SCOPES, liveConfigured } from '../services/graph/config';
+import { AuthError, getAuth, restoreAccount, type Account } from '../services/graph/auth';
+import { GraphClient, GraphError } from '../services/graph/client';
+import { GraphFileSource, listRootFolders, type FolderInfo } from '../services/graphSource';
+import { sclear, sload, ssave, wipeStudentData } from '../services/storage';
+
+/**
+ * Staat van de modus "Gebruik mijn eigen OneDrive".
+ * - Bestandsnamen, paden en inhoud staan alleen in het geheugen van dit tabblad.
+ * - In sessionStorage staan alleen: modus, gekozen map (id + naam), limiet en verwijderuitkomsten (id, status, bytes).
+ * - Demo blijft de standaard: zonder client-id bestaat deze modus niet.
+ */
+export type Scope = { kind: 'folder'; id: string; name: string } | { kind: 'all' };
+
+interface Persist {
+  mode: 'demo' | 'graph';
+  scope: Scope | null;
+  limit: number;
+  outcomes: DeleteOutcome[];
+  writeDenied: boolean;
+}
+
+const INITIAL: Persist = { mode: 'demo', scope: null, limit: LIVE.defaultLimit, outcomes: [], writeDenied: false };
+
+export type LivePhase = 'idle' | 'restoring' | 'signing-in' | 'loading' | 'ready' | 'error';
+
+export interface LiveCtx {
+  configured: boolean;
+  mode: 'demo' | 'graph';
+  account: Account | null;
+  scope: Scope | null;
+  limit: number;
+  phase: LivePhase;
+  error: string | null;
+  errorKind: string | null;
+  files: CandidateFile[];
+  truncated: boolean;
+  skippedRemote: number;
+  progress: { files: number; folders: number; skipped: number } | null;
+  outcomes: DeleteOutcome[];
+  writeDenied: boolean;
+  signIn(): Promise<boolean>;
+  folders(): Promise<FolderInfo[]>;
+  setScope(s: Scope): void;
+  setLimit(n: number): void;
+  load(): Promise<boolean>;
+  abort(): void;
+  /** Vraagt (incrementeel) Files.ReadWrite. Alleen aanroepen na een klik van de student. */
+  requestWrite(): Promise<'granted' | 'denied' | 'error'>;
+  remove(ids: string[], allowShared: ReadonlySet<string>, onProgress?: (d: number, t: number) => void): Promise<DeleteOutcome[]>;
+  useDemo(): void;
+  disconnect(): Promise<void>;
+  wipe(): Promise<void>;
+}
+
+/** Begrijpelijke Nederlandse uitleg bij een fout. Puur, zodat het getest kan worden. */
+export function explainError(e: unknown): { kind: string; text: string } {
+  if (e instanceof AuthError) {
+    const t: Record<string, string> = {
+      'admin-consent':
+        'Je organisatie staat deze app nog niet toe: een beheerder moet eerst toestemming geven. Dat is normaal bij een studentenprototype. Je kunt verder met een persoonlijk Microsoft-account of met de demo.',
+      'consent-denied': 'Je hebt geen toestemming gegeven. Er is niets gelezen of veranderd. Je kunt het opnieuw proberen of de demo gebruiken.',
+      cancelled: 'Het inlogvenster is gesloten. Er is niets veranderd.',
+      'popup-blocked': 'Je browser blokkeerde het inlogvenster. Sta pop-ups voor deze site toe en probeer het opnieuw.',
+      'interaction-required': 'Je sessie is verlopen. Log opnieuw in.',
+      'not-configured': 'Eigen OneDrive is in deze versie niet ingesteld.',
+      other: 'Inloggen lukte niet. Probeer het opnieuw of gebruik de demo.',
+    };
+    return { kind: e.kind, text: t[e.kind] ?? t.other };
+  }
+  if (e instanceof GraphError) {
+    const t: Record<string, string> = {
+      offline: 'Geen internetverbinding. Controleer je verbinding en probeer het opnieuw.',
+      throttled: 'OneDrive vraagt ons even te wachten (te veel verzoeken). Probeer het over een minuut opnieuw.',
+      aborted: 'Gestopt. Er is niets veranderd.',
+      unauthorized: 'Je sessie is verlopen. Log opnieuw in.',
+      forbidden: 'Je hebt geen toegang tot deze map.',
+      'not-found': 'Deze map bestaat niet (meer).',
+    };
+    return { kind: e.kind, text: t[e.kind] ?? 'OneDrive gaf een fout. Probeer het opnieuw.' };
+  }
+  return { kind: 'other', text: 'Er ging iets mis. Probeer het opnieuw of gebruik de demo.' };
+}
+
+const Ctx = createContext<LiveCtx | null>(null);
+
+export function LiveProvider({ children }: { children: ReactNode }) {
+  const configured = liveConfigured();
+  const [p, setP] = useState<Persist>(() => (configured ? sload('live', INITIAL) : INITIAL));
+  const [account, setAccount] = useState<Account | null>(null);
+  const [phase, setPhase] = useState<LivePhase>(configured && p.mode === 'graph' ? 'restoring' : 'idle');
+  const [err, setErr] = useState<{ kind: string; text: string } | null>(null);
+  const [files, setFiles] = useState<CandidateFile[]>([]);
+  const [info, setInfo] = useState({ truncated: false, skippedRemote: 0 });
+  const [progress, setProgress] = useState<LiveCtx['progress']>(null);
+  const source = useRef<GraphFileSource | null>(null);
+  const ctrl = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (configured) ssave('live', p);
+  }, [p, configured]);
+
+  const client = useCallback(() => new GraphClient(getAuth(), LIVE.graphBase), []);
+  const fail = useCallback((e: unknown) => {
+    setErr(explainError(e));
+    setPhase('error');
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!p.scope) return false;
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setErr(null);
+    setPhase('loading');
+    setProgress({ files: 0, folders: 0, skipped: 0 });
+    const scope = p.scope.kind === 'folder' ? { rootId: p.scope.id, rootPath: [p.scope.name] } : { rootId: 'root', rootPath: [] };
+    const src = new GraphFileSource(client(), scope);
+    try {
+      const f = await src.listCandidates({ limit: p.limit, signal: c.signal, onProgress: setProgress });
+      source.current = src;
+      setFiles(f);
+      setInfo({ truncated: src.lastList?.truncated ?? false, skippedRemote: src.lastList?.skippedRemote ?? 0 });
+      setP((x) => ({ ...x, mode: 'graph' }));
+      setPhase('ready');
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    }
+  }, [p.scope, p.limit, client, fail]);
+
+  // Na herladen in dit tabblad: stil opnieuw verbinden en de lijst opnieuw ophalen.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!configured || p.mode !== 'graph' || restored.current) return;
+    restored.current = true;
+    restoreAccount()
+      .then((a) => {
+        setAccount(a);
+        if (a && p.scope) return load();
+        setPhase('idle');
+        setP((x) => ({ ...x, mode: 'demo' }));
+        return false;
+      })
+      .catch(fail);
+  }, [configured, p.mode, p.scope, load, fail]);
+
+  // MSAL alvast laden, zodat de inlogpopup direct na de klik kan openen.
+  useEffect(() => {
+    if (configured) restoreAccount().then((a) => a && setAccount(a)).catch(() => {});
+  }, [configured]);
+
+  const value = useMemo<LiveCtx>(
+    () => ({
+      configured,
+      mode: configured ? p.mode : 'demo',
+      account,
+      scope: p.scope,
+      limit: p.limit,
+      phase,
+      error: err?.text ?? null,
+      errorKind: err?.kind ?? null,
+      files,
+      truncated: info.truncated,
+      skippedRemote: info.skippedRemote,
+      progress,
+      outcomes: p.outcomes,
+      writeDenied: p.writeDenied,
+      async signIn() {
+        setErr(null);
+        setPhase('signing-in');
+        try {
+          setAccount(await getAuth().signIn());
+          setPhase('idle');
+          return true;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      },
+      async folders() {
+        return listRootFolders(client());
+      },
+      setScope(s) {
+        setP((x) => ({ ...x, scope: s }));
+      },
+      setLimit(n) {
+        setP((x) => ({ ...x, limit: Math.max(1, Math.min(LIVE.maxLimit, Math.round(n) || LIVE.defaultLimit)) }));
+      },
+      load,
+      abort() {
+        ctrl.current?.abort();
+      },
+      async requestWrite() {
+        try {
+          await getAuth().getToken(WRITE_SCOPES, { interactive: true });
+          setP((x) => ({ ...x, writeDenied: false }));
+          return 'granted';
+        } catch (e) {
+          const k = e instanceof AuthError ? e.kind : 'other';
+          setErr(explainError(e));
+          if (k === 'consent-denied' || k === 'cancelled' || k === 'admin-consent') {
+            setP((x) => ({ ...x, writeDenied: true }));
+            return 'denied';
+          }
+          return 'error';
+        }
+      },
+      async remove(ids, allowShared, onProgress) {
+        if (!source.current) throw new Error('Geen geladen OneDrive');
+        const c = new AbortController();
+        ctrl.current = c;
+        const out = await source.current.remove(ids, { confirmed: true, allowShared, signal: c.signal, onProgress });
+        setP((x) => {
+          const prev = new Map(x.outcomes.map((o) => [o.id, o]));
+          // Een eerder bevestigde verwijdering wordt nooit overschreven door een latere poging.
+          for (const o of out) if (prev.get(o.id)?.status !== 'confirmed') prev.set(o.id, o);
+          return { ...x, outcomes: [...prev.values()] };
+        });
+        return out;
+      },
+      useDemo() {
+        ctrl.current?.abort();
+        setFiles([]);
+        setErr(null);
+        setPhase('idle');
+        setP((x) => ({ ...x, mode: 'demo' }));
+      },
+      async disconnect() {
+        ctrl.current?.abort();
+        try {
+          await getAuth().disconnect();
+        } catch {
+          /* al weg */
+        }
+        setAccount(null);
+        setFiles([]);
+        source.current = null;
+        sclear('flow-live');
+        setPhase('idle');
+        setP({ ...INITIAL });
+      },
+      async wipe() {
+        ctrl.current?.abort();
+        if (configured) {
+          try {
+            await getAuth().disconnect();
+          } catch {
+            /* niets */
+          }
+        }
+        wipeStudentData();
+        setAccount(null);
+        setFiles([]);
+        source.current = null;
+        setPhase('idle');
+        setP({ ...INITIAL });
+      },
+    }),
+    [configured, p, account, phase, err, files, info, progress, load, fail, client],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useLive() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useLive buiten LiveProvider');
+  return c;
+}
+
+/** Labels voor de bovenbalk: nooit 'voorbeeldgegevens' bij echte bestanden en andersom. */
+export function sourceBadge(mode: 'demo' | 'graph', scope: Scope | null): string {
+  if (mode === 'demo') return 'Voorbeeldgegevens';
+  if (!scope) return 'Echte OneDrive';
+  return scope.kind === 'all' ? 'Echte OneDrive, hele OneDrive' : `Echte OneDrive, testmap ${scope.name}`;
+}

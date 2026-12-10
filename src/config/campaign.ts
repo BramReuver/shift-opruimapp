@@ -15,8 +15,6 @@ export const CAMPAIGN = {
   },
   /** Echte OneDrive-ingang voor Microsoft 365-accounts (werk/school). */
   oneDriveUrl: 'https://www.office.com/launch/onedrive',
-  /** OneDrive voor werk/school bewaart verwijderde items 93 dagen in de prullenbak. */
-  recycleBinDays: 93,
   /** Saxion werkt met vier onderwijsblokken van ca. 10 weken. */
   weeksPerBlock: 10,
   /** Richttijd die we de student noemen. */
@@ -26,8 +24,6 @@ export const CAMPAIGN = {
    * (bijv. kWh per GB per jaar voor cloudopslag) en noem die bron in de interface.
    */
   energyPlaceholder: '[x] kWh',
-  /** Microsoft Graph-verwijderen staat uit tot Saxion ICT toestemming en configuratie geeft. */
-  graphDeleteEnabled: false,
 };
 
 export type MomentId = 'blok' | 'vrijdag' | 'zondag' | 'geen';

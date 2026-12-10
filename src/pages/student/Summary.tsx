@@ -1,5 +1,6 @@
 import { Shell } from '../../components/Shell';
 import { CountUp } from '../../components/CountUp';
+import { useLive } from '../../state/live';
 import { useStudent } from '../../state/student';
 import { navigate } from '../../router';
 import { tally } from '../../domain/deck';
@@ -9,6 +10,8 @@ import { CAMPAIGN } from '../../config/campaign';
 /** Scherm 3 — wat heb je gekozen, en één duidelijke volgende stap. */
 export function Summary() {
   const { files, state, dispatch } = useStudent();
+  const live = useLive();
+  const graph = live.mode === 'graph';
   const t = tally(files, state.deck.decisions);
   const later = files.filter((f) => state.deck.decisions[f.id] === 'later').map((f) => f.id);
   const [n, unit] = bytesParts(t.wegBytes);
@@ -47,7 +50,12 @@ export function Summary() {
         )}
 
         <div className="panel__cta">
-          {t.weg > 0 ? (
+          {t.weg > 0 && graph ? (
+            <>
+              <button className="btn btn--primary btn--big" onClick={() => navigate('/bevestigen')}>Verwijder nu in OneDrive</button>
+              <button className="linkbtn" onClick={() => navigate('/opruimen')}>Liever zelf verwijderen in OneDrive</button>
+            </>
+          ) : t.weg > 0 ? (
             <button className="btn btn--primary btn--big" onClick={() => navigate('/opruimen')}>Verwijder nu in OneDrive</button>
           ) : (
             <button className="btn btn--primary btn--big" onClick={() => navigate('/plannen')}>Verder</button>
@@ -58,6 +66,8 @@ export function Summary() {
             </button>
           )}
         </div>
+        {graph && <p className="small muted">Nog niets verwijderd: in de volgende stap zie je de hele lijst en bevestig je zelf.</p>}
+        {graph && live.truncated && <p className="small muted">Let op: alleen de eerste {live.limit} bestanden zijn geladen.</p>}
         {t.weg > 0 && <p className="small muted">Totaal gekozen: {formatBytes(t.wegBytes)} in {t.weg} {t.weg === 1 ? 'bestand' : 'bestanden'}.</p>}
       </section>
     </Shell>
