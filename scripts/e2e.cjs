@@ -1,4 +1,4 @@
-/* End-to-end test van de studentflow (swipen), de onderzoeksomgeving en de modus "Eigen OneDrive".
+/* End-to-end test van de studentflow (swipen), de onderzoeksomgeving, de modus "Eigen map" en de modus "Eigen OneDrive".
    Gebruik: npm run build && npm run e2e:build-live && (npx vite preview --port 4173 &) && node scripts/e2e.cjs
    - De gewone build heeft geen client-id: de demo moet dan ongewijzigd werken.
    - dist-e2e/ is gebouwd met nep-inloggen en een nep-Graph op localhost (scripts/fake-graph.cjs).
@@ -6,6 +6,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs');
 const { liveJourney, withLive } = require('./e2e-live.cjs');
+const { localDeleteJourney, localListJourney } = require('./e2e-local.cjs');
 const path = require('node:path');
 
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -337,6 +338,21 @@ async function research(browser, name, ctxOpts) {
       } catch (e) {
         fail = true;
         for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(OUT, `FAIL-${n}-${label}.png`) }).catch(() => {});
+        console.log(`✗ ${n} ${label}: ${e.message.split('\n').slice(0, 6).join(' ⏎ ')}`);
+      }
+    }
+  }
+  // Eigen map op de computer: verwijderen (Chrome/Edge, alleen desktop) en de lijst (andere browsers)
+  for (const [n, o] of runs) {
+    const tests = n === 'desktop' ? [['eigen-map verwijderen', localDeleteJourney], ['eigen-map lijst', localListJourney]] : [['eigen-map lijst', localListJourney]];
+    for (const [label, fn] of tests) {
+      try {
+        const errs = await fn(browser, n, o, BASE, OUT);
+        console.log(`✓ ${n} ${label}${errs.length ? `  (console: ${errs.join(' | ')})` : ''}`);
+        if (errs.length) fail = true;
+      } catch (e) {
+        fail = true;
+        for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(OUT, `FAIL-${n}-${label.replace(/ /g, '-')}.png`) }).catch(() => {});
         console.log(`✗ ${n} ${label}: ${e.message.split('\n').slice(0, 6).join(' ⏎ ')}`);
       }
     }

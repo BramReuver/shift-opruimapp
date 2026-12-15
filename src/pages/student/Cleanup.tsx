@@ -6,16 +6,19 @@ import { navigate } from '../../router';
 import { formatBytes } from '../../domain/format';
 import { CAMPAIGN } from '../../config/campaign';
 import { useLive } from '../../state/live';
+import { downloadText } from '../../services/download';
 
 /**
  * Scherm 4 — de student verwijdert zelf in OneDrive en vinkt af.
  * Demo: afvinken = gesimuleerd. Eigen OneDrive: afvinken = zelf gemeld (de app controleert het niet).
+ * Eigen map op de computer: dezelfde lijst, maar zelf verwijderen in Verkenner of Finder (zelf gemeld).
  * Echt verwijderen door de app kan alleen via het bevestigingsscherm (#/bevestigen).
  */
 export function Cleanup() {
   const { files, state, dispatch } = useStudent();
   const live = useLive();
-  const graph = live.mode === 'graph';
+  const isLocal = live.mode === 'local';
+  const graph = live.mode === 'graph' || isLocal;
   const confirmed = new Set(live.outcomes.filter((o) => o.status === 'confirmed').map((o) => o.id));
   const list = files.filter((f) => state.deck.decisions[f.id] === 'opruimen' && !(graph && confirmed.has(f.id)));
   const done = list.filter((f) => state.cleaned[f.id]);
@@ -47,17 +50,31 @@ export function Cleanup() {
     <Shell>
       <section className="panel cleanup">
         <p className="eyebrow">Stap 4 van 5</p>
-        <h1>Verwijder ze nu in OneDrive.</h1>
-        <ol className="howto small">
-          <li>Open OneDrive.</li>
-          <li>Kopieer een naam en zoek het bestand op.</li>
-          <li>Verwijder het en vink het hier af.</li>
-        </ol>
+        <h1>{isLocal ? 'Verwijder ze nu van je computer.' : 'Verwijder ze nu in OneDrive.'}</h1>
+        {isLocal ? (
+          <ol className="howto small">
+            <li>Open de map <strong>{live.localName || 'met je bestanden'}</strong> in Verkenner (Windows) of Finder (Mac).</li>
+            <li>Zoek het bestand op. Onder elke naam staat in welke map het zit.</li>
+            <li>Verwijder het en vink het hier af.</li>
+          </ol>
+        ) : (
+          <ol className="howto small">
+            <li>Open OneDrive.</li>
+            <li>Kopieer een naam en zoek het bestand op.</li>
+            <li>Verwijder het en vink het hier af.</li>
+          </ol>
+        )}
 
         <div className="cleanup__tools">
-          <a className="btn btn--primary" href={CAMPAIGN.oneDriveUrl} target="_blank" rel="noopener noreferrer">
-            Open OneDrive <span aria-hidden="true">↗</span><span className="sr-only">(opent in een nieuw venster)</span>
-          </a>
+          {isLocal ? (
+            <button className="btn btn--primary" onClick={() => downloadText(list.map((f) => `${f.location}/${f.name}`.replace(/ › /g, '/')).join('\r\n') + '\r\n', 'opruimlijst.txt', 'text/plain;charset=utf-8')}>
+              Download de lijst
+            </button>
+          ) : (
+            <a className="btn btn--primary" href={CAMPAIGN.oneDriveUrl} target="_blank" rel="noopener noreferrer">
+              Open OneDrive <span aria-hidden="true">↗</span><span className="sr-only">(opent in een nieuw venster)</span>
+            </a>
+          )}
           <button className="btn" onClick={() => copy(list.map((f) => f.name).join('\n'), 'alle')}>
             {copied === 'alle' ? 'Gekopieerd' : 'Kopieer alle namen'}
           </button>
@@ -90,8 +107,14 @@ export function Cleanup() {
         </ul>
         {copied === 'fout' && <p className="small err" role="alert">Kopiëren lukt niet in deze browser. Selecteer de naam handmatig.</p>}
 
-        <p className="callout small">Per ongeluk verwijderd? Je vindt het terug in de prullenbak van OneDrive. Hoe lang het daar blijft, hangt af van je account en je organisatie.</p>
-        {graph ? (
+        <p className="callout small">
+          {isLocal
+            ? 'Per ongeluk verwijderd? Kijk in de Prullenbak van je computer.'
+            : 'Per ongeluk verwijderd? Je vindt het terug in de prullenbak van OneDrive. Hoe lang het daar blijft, hangt af van je account en je organisatie.'}
+        </p>
+        {isLocal ? (
+          <p className="small muted">Je vinkjes zijn <strong>zelf gemeld</strong>: de app controleert ze niet. Ze blijven alleen in dit tabblad.{live.localCanDelete && <> Liever dat de app het doet? <a href="#/bevestigen">Laat de app verwijderen</a>.</>}</p>
+        ) : graph ? (
           <p className="small muted">Je vinkjes zijn <strong>zelf gemeld</strong>: de app controleert ze niet. Ze blijven alleen in dit tabblad.{!live.writeDenied && <> Liever dat de app het doet? <a href="#/bevestigen">Verplaats naar prullenbak</a>.</>}</p>
         ) : (
           <p className="small muted">Demo: deze app verwijdert zelf niets en leest je OneDrive niet uit. Afvinken is hier <strong>gesimuleerd</strong>. Je vinkjes blijven alleen op dit apparaat.</p>

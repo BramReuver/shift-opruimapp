@@ -17,6 +17,7 @@ import { Shell } from './components/Shell';
 import { LiveProvider, useLive } from './state/live';
 import { Connect } from './pages/student/Connect';
 import { ConfirmDelete } from './pages/student/ConfirmDelete';
+import { LocalPick } from './pages/student/LocalPick';
 import type { ReactNode } from 'react';
 
 /** Studentflow: Start → Swipen → Samenvatting → OneDrive → Plannen → Klaar. */
@@ -27,6 +28,7 @@ const TITLES: Record<string, string> = {
   '/samenvatting': 'Samenvatting',
   '/opruimen': 'Verwijderen in OneDrive',
   '/eigen-onedrive': 'Eigen OneDrive',
+  '/eigen-map': 'Eigen map',
   '/bevestigen': 'Bevestigen',
   '/plannen': 'Plannen',
   '/klaar': 'Klaar',
@@ -63,6 +65,7 @@ export function App() {
       {path === '/melding' && <NotificationDemo />}
       {path === '/kanalen' && <Channels />}
       {path === '/eigen-onedrive' && <Connect />}
+      {path === '/eigen-map' && <LocalPick />}
       {path === '/bevestigen' && <ConfirmDelete />}
       {!(path in TITLES) && (
         <Shell>

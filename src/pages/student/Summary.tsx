@@ -12,6 +12,8 @@ export function Summary() {
   const { files, state, dispatch } = useStudent();
   const live = useLive();
   const graph = live.mode === 'graph';
+  const isLocal = live.mode === 'local';
+  const where = isLocal ? 'van je computer' : 'in OneDrive';
   const t = tally(files, state.deck.decisions);
   const later = files.filter((f) => state.deck.decisions[f.id] === 'later').map((f) => f.id);
   const [n, unit] = bytesParts(t.wegBytes);
@@ -42,7 +44,7 @@ export function Summary() {
         {t.weg > 0 && (
           <div className="freed">
             <p className="freed__big"><span className="num">{n}</span> <span className="freed__u">{unit}</span></p>
-            <p className="muted">kun je vrijmaken, zodra je ze in OneDrive verwijdert.</p>
+            <p className="muted">kun je vrijmaken, zodra je ze {where} verwijdert.</p>
             <p className="placeholder small" title="Nog geen onderbouwde bron: dit getal blijft een placeholder.">
               Energie: <strong>{CAMPAIGN.energyPlaceholder}</strong> <span>(bron volgt)</span>
             </p>
@@ -50,7 +52,14 @@ export function Summary() {
         )}
 
         <div className="panel__cta">
-          {t.weg > 0 && graph ? (
+          {t.weg > 0 && isLocal && live.localCanDelete ? (
+            <>
+              <button className="btn btn--primary btn--big" onClick={() => navigate('/bevestigen')}>Verwijder nu van je computer</button>
+              <button className="linkbtn" onClick={() => navigate('/opruimen')}>Liever zelf verwijderen</button>
+            </>
+          ) : t.weg > 0 && isLocal ? (
+            <button className="btn btn--primary btn--big" onClick={() => navigate('/opruimen')}>Bekijk je opruimlijst</button>
+          ) : t.weg > 0 && graph ? (
             <>
               <button className="btn btn--primary btn--big" onClick={() => navigate('/bevestigen')}>Verwijder nu in OneDrive</button>
               <button className="linkbtn" onClick={() => navigate('/opruimen')}>Liever zelf verwijderen in OneDrive</button>
@@ -66,7 +75,9 @@ export function Summary() {
             </button>
           )}
         </div>
-        {graph && <p className="small muted">Nog niets verwijderd: in de volgende stap zie je de hele lijst en bevestig je zelf.</p>}
+        {(graph || (isLocal && live.localCanDelete)) && <p className="small muted">Nog niets verwijderd: in de volgende stap zie je de hele lijst en bevestig je zelf.</p>}
+        {isLocal && !live.localCanDelete && t.weg > 0 && <p className="small muted">In deze browser verwijdert de app niets. In de volgende stap krijg je de lijst, zodat je het zelf doet.</p>}
+        {isLocal && live.truncated && <p className="small muted">Let op: alleen de {live.files.length} oudste bestanden uit je map zijn geladen.</p>}
         {graph && live.truncated && <p className="small muted">Let op: alleen de eerste {live.limit} bestanden zijn geladen.</p>}
         {t.weg > 0 && <p className="small muted">Totaal gekozen: {formatBytes(t.wegBytes)} in {t.weg} {t.weg === 1 ? 'bestand' : 'bestanden'}.</p>}
       </section>

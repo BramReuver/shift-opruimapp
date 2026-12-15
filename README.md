@@ -10,6 +10,8 @@ De studentkant is vijf schermen plus een bedankje: **Start → Swipen → Samenv
 
 > **Demo is de standaard.** Zonder instellingen toont de app 15 fictieve voorbeeldbestanden en verwijdert hij niets.
 >
+> **Eigen map (zonder instellingen).** Met "Kies een map op je computer" swipe je door je eigen bestanden. Werkt in elke browser, zonder account of app-registratie. De app leest alleen naam, grootte, map en datum en uploadt niets. In Chrome en Edge op een laptop kan de app na een aparte bevestiging ook echt verwijderen (let op: direct, niet via de prullenbak). In andere browsers en op telefoons krijg je aan het eind een lijst (ook te downloaden) om zelf te verwijderen.
+>
 > **Eigen OneDrive (optioneel).** Met een Microsoft Entra-client-id kan de student kiezen voor "Gebruik mijn eigen OneDrive": inloggen, een testmap kiezen, swipen, en na een aparte bevestiging bestanden naar de OneDrive-prullenbak verplaatsen. Zie [`docs/INTEGRATIE.md`](docs/INTEGRATIE.md) voor het stappenplan en het veiligheidsoverzicht.
 
 ## Snel starten
@@ -33,6 +35,7 @@ Open http://localhost:5173. Handige startpunten:
 | `#/melding` | De melding in Brightspace, Teams of als push op de telefoon (presentatiestart) |
 | `#/kanalen` | Alle campagnekanalen, inclusief het narrowcasting-eindbeeld met QR-code |
 | `#/campagne` | Oude link, opent nu ook het startscherm |
+| `#/eigen-map` | Eigen map op je computer kiezen |
 | `#/eigen-onedrive` → `#/bevestigen` | Eigen OneDrive: inloggen en map kiezen, en het bevestigingsscherm voor verwijderen |
 | `#/onderzoek` | Onderzoeksomgeving (toegangscode standaard `shift2026`) |
 | `#/onderzoek/dashboard` | Onderzoeksdashboard |
